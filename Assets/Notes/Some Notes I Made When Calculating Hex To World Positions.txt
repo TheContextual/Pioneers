@@ -1,0 +1,29 @@
+
+assuming coords are (q, s, r) and size = 1 
+
+my coord system (q + s - r = 0) : constraint
+
+width = 1.73, height = 2       horiz = 0.86, vert = 1.5
+
+
+(0, 0, 0) -> ( 1,  0,  1) = (0, 0) -> ( 0.86,  1.50)
+
+(0, 0, 0) -> (-1,  0, -1) = (0, 0) -> (-0.86, -1.50)
+
+(0, 0, 0) -> ( 0,  1,  1) = (0, 0) -> (-0.86,  1.50)
+
+(0, 0, 0) -> ( 0, -1, -1) = (0, 0) -> ( 0.86, -1.50)
+
+(0, 0, 0) -> ( 1, -1,  0) = (0, 0) -> ( 1.73,  0.00)
+
+(0, 0, 0) -> (-1,  1,  0) = (0, 0) -> (-1.73,  0.00)
+
+
+
+so moving in:
+
+ax-q = +s +r
+ax-s = +r +q
+ax-r = +q -s
+
+all ^ npref-x are just negative versions of the three above
