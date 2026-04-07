@@ -35,13 +35,16 @@ public class RelayController : MonoBehaviour
     async void Start()
     { 
         await UnityServices.InitializeAsync();
-
-        AuthenticationService.Instance.SignedIn += () =>
+        
+        if (!AuthenticationService.Instance.IsSignedIn)
         {
-            Debug.Log($"Signed in {AuthenticationService.Instance.PlayerId}");
-        };
+            AuthenticationService.Instance.SignedIn += () =>
+            {
+                Debug.Log($"Signed into Unity Auth Service (playerID:{AuthenticationService.Instance.PlayerId})");
+            };
 
-        await AuthenticationService.Instance.SignInAnonymouslyAsync();
+            await AuthenticationService.Instance.SignInAnonymouslyAsync();
+        }
     }
 
     public async void CreateRelay(relayCallback callback)

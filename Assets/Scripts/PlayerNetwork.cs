@@ -1749,7 +1749,7 @@ public class PlayerNetwork : NetworkBehaviour
 
     void OnClientDisconnect(ulong clientId)
     {
-        //Debug.Log("PLAYER DICSOCNSONCEBTB");
+        Debug.Log("PLAYER DICSOCNSONCEBTB");
         UpdatePlayerListPart1ServerRpc(clientId);
     }
 
