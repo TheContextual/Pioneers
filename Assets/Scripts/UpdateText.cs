@@ -41,15 +41,15 @@ public class UpdateText : MonoBehaviour
 
         for (int i = 0; i < resources.Count; i++)
         {
-            if (resources[i] == Resource.Cotton)
+            if (resources[i] == Resource.Grain)
                 cotton++;
-            if (resources[i] == Resource.Iron)
+            if (resources[i] == Resource.Metal)
                 iron++;
-            if (resources[i] == Resource.Meat)
+            if (resources[i] == Resource.Livestock)
                 meat++;
-            if (resources[i] == Resource.Gems)
+            if (resources[i] == Resource.Stone)
                 gems++;
-            if (resources[i] == Resource.Bamboo)
+            if (resources[i] == Resource.Wood)
                 bamboo++;
         }
 

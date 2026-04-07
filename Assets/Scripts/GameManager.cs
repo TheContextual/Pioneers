@@ -11,11 +11,11 @@ using System.Xml.Serialization;
 
 public enum Resource
 {
-    Cotton,
-    Iron,
-    Meat,
-    Gems,
-    Bamboo,
+    Grain,
+    Metal,
+    Livestock,
+    Stone,
+    Wood,
     None
 }
 
@@ -63,15 +63,15 @@ public static class ResourceUtils
 {
     public static char GetCharacter(Resource resource)
     {
-        if (resource == Resource.Cotton)
+        if (resource == Resource.Grain)
             return 'C';
-        if (resource == Resource.Iron)
+        if (resource == Resource.Metal)
             return 'I';
-        if (resource == Resource.Meat)
+        if (resource == Resource.Livestock)
             return 'M';
-        if (resource == Resource.Gems)
+        if (resource == Resource.Stone)
             return 'G';
-        if (resource == Resource.Bamboo)
+        if (resource == Resource.Wood)
             return 'B';
         if (resource == Resource.None)
             return '-';
@@ -80,15 +80,15 @@ public static class ResourceUtils
 
     public static Color GetColour(Resource resource)
     {
-        if (resource == Resource.Cotton)
+        if (resource == Resource.Grain)
             return new Color(184f / 255f, 250f / 255f, 145f / 255f);
-        if (resource == Resource.Iron)
+        if (resource == Resource.Metal)
             return new Color(154f / 255f, 79f / 255f, 47f / 255f);
-        if (resource == Resource.Meat)
+        if (resource == Resource.Livestock)
             return new Color(255f / 255f, 248f / 255f, 121f / 255f);
-        if (resource == Resource.Gems)
+        if (resource == Resource.Stone)
             return new Color(185f / 255f, 185f / 255f, 185f / 255f);
-        if (resource == Resource.Bamboo)
+        if (resource == Resource.Wood)
             return new Color(96f / 255f, 147f / 255f, 116f / 255f);
         if (resource == Resource.None)
             return new Color(255f / 255f, 255f / 255f, 255f / 255f);
@@ -387,7 +387,7 @@ public static class PlayerUtils
 
 static class Constants
 {
-    public static Dictionary<char, Resource> letterMapping = new Dictionary<char, Resource>() { { 'C', Resource.Cotton }, { 'I', Resource.Iron }, { 'M', Resource.Meat }, { 'G', Resource.Gems }, { 'B', Resource.Bamboo }, { '-', Resource.None } };
+    public static Dictionary<char, Resource> letterMapping = new Dictionary<char, Resource>() { { 'G', Resource.Grain }, { 'M', Resource.Metal }, { 'L', Resource.Livestock }, { 'S', Resource.Stone }, { 'W', Resource.Wood }, { '-', Resource.None } };
     public static Dictionary<int, Structure> idToStructure = new Dictionary<int, Structure>() { { 0, Structure.Village }, { 1, Structure.Road }, { 2, Structure.Township } };
     public static Dictionary<Structure, int> structureToID = new Dictionary<Structure, int>() { { Structure.Village, 0 }, { Structure.Road, 1 }, { Structure.Township, 2 } };
     public static Dictionary<Structure, int> structureToPoints = new Dictionary<Structure, int>() { { Structure.Village, 2 }, { Structure.Road, 0 }, { Structure.Township, 1 }, { Structure.None, 0 } };

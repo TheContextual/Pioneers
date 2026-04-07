@@ -158,19 +158,19 @@ public class TileManager : MonoBehaviour
 
             //got sheep
             if (randomNumber <= cottonWeight)
-                returnList.Add(Resource.Cotton);
+                returnList.Add(Resource.Grain);
             //got brick
             else if (randomNumber > cottonWeight && randomNumber <= ironWeight + cottonWeight)
-                returnList.Add(Resource.Iron);
+                returnList.Add(Resource.Metal);
             //got hay
             else if (randomNumber > ironWeight + cottonWeight && randomNumber <= meatWeight + ironWeight + cottonWeight)
-                returnList.Add(Resource.Meat);
+                returnList.Add(Resource.Livestock);
             //got rock
             else if (randomNumber > meatWeight + ironWeight + cottonWeight && randomNumber <= gemsWeight + meatWeight + ironWeight + cottonWeight)
-                returnList.Add(Resource.Gems);
+                returnList.Add(Resource.Stone);
             //got wood
             else if (randomNumber > gemsWeight + meatWeight + ironWeight + cottonWeight && randomNumber <= bambooWeight + gemsWeight + meatWeight + ironWeight + cottonWeight)
-                returnList.Add(Resource.Bamboo);
+                returnList.Add(Resource.Wood);
             //something went wrong with the percentages if this gets called (actually no this can just be desert :O)
             else
                 returnList.Add(Resource.None);
@@ -178,15 +178,15 @@ public class TileManager : MonoBehaviour
             //gets the resource count for each one
             for (int i = 0; i < returnList.Count; i++)
             {
-                if (returnList[i] == Resource.Cotton)
+                if (returnList[i] == Resource.Grain)
                     cottonCount++;
-                if (returnList[i] == Resource.Iron)
+                if (returnList[i] == Resource.Metal)
                     ironCount++;
-                if (returnList[i] == Resource.Meat)
+                if (returnList[i] == Resource.Livestock)
                     meatCount++;
-                if (returnList[i] == Resource.Gems)
+                if (returnList[i] == Resource.Stone)
                     gemsCount++;
-                if (returnList[i] == Resource.Bamboo)
+                if (returnList[i] == Resource.Wood)
                     bambooCount++;
             }
 

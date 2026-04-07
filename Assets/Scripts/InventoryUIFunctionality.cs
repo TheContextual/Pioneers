@@ -33,23 +33,23 @@ public class InventoryUIFunctionality : MonoBehaviour
         //loop through inventory and tally up resource counts
         for (int i = 0; i < inventoryList.Count; i++)
         {
-            if (inventoryList[i] == Resource.Cotton)
+            if (inventoryList[i] == Resource.Grain)
             {
                 cotton++;
             }
-            if (inventoryList[i] == Resource.Iron)
+            if (inventoryList[i] == Resource.Metal)
             {
                 iron++;
             }
-            if (inventoryList[i] == Resource.Meat)
+            if (inventoryList[i] == Resource.Livestock)
             {
                 meat++;
             }
-            if (inventoryList[i] == Resource.Gems)
+            if (inventoryList[i] == Resource.Stone)
             {
                 gems++;
             }
-            if (inventoryList[i] == Resource.Bamboo)
+            if (inventoryList[i] == Resource.Wood)
             {
                 bamboo++;
             }

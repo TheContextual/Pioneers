@@ -6,6 +6,6 @@ public class AddItemToPlayerInventory : MonoBehaviour
 {
     public void AddItemToPlayerInv()
     {
-        GameObject.Find("Player0").GetComponent<PlayerNetwork>().AddToInventory(new List<Resource> { Resource.Cotton, Resource.Iron, Resource.Meat, Resource.Gems, Resource.Bamboo }, 0); 
+        GameObject.Find("Player0").GetComponent<PlayerNetwork>().AddToInventory(new List<Resource> { Resource.Grain, Resource.Metal, Resource.Livestock, Resource.Stone, Resource.Wood }, 0); 
     }
 }

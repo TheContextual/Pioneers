@@ -1,0 +1,12 @@
+Each icon has a 200 px border around it, to keep it centered, and tries to be as square as possible. Each is 1024x1024 px with 150 px / centimeter
+
+Resources need to be easily identifiable in an instant and therefore need unique colour identities.
+
+Primary identifying colours:
+Grain     ->  
+Metal     ->  Gold/Yellow #A07A2C
+Livestock ->  Green #516B1D
+Stone     ->  Gray #6B6B59
+Wood      ->  Brown #703A1F
+
+In testing, a lot of these things want to share the same colours, we could also have colour pairs for each one instead which could help each stand out
