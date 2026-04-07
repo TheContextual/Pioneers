@@ -4,7 +4,10 @@ using UnityEngine;
 using Unity.Netcode;
 using Unity.Collections;
 using System;
+using UnityEditor.Rendering;
 using Unity.VisualScripting;
+using System.IO;
+using System.Xml.Serialization;
 
 public enum Resource
 {
@@ -114,18 +117,17 @@ public static class ResourceUtils
         return Constants.letterMapping[letter];
     }
 
-
-    public static FixedString128Bytes StringifyResources(List<Resource> resouces)
+    public static FixedString128Bytes StringifyResources(List<Resource> resources)
     {
         // create the string:
         string M = "";
         FixedString128Bytes result = "";
 
         // Loop through everything in request
-        for (int i = 0; i < resouces.Count; i++)
+        for (int i = 0; i < resources.Count; i++)
         {
             //grab the resource as the first character
-            char resource = resouces[i].ToString()[0];
+            char resource = resources[i].ToString()[0];
 
             M += resource;
         }
@@ -148,11 +150,247 @@ public static class ResourceUtils
     }
 }
 
+public struct PlayerInfo
+{
+    public ulong ID;
+    public string name;
+    public Color colour;
+    public int points;
+
+    public PlayerInfo(ulong ID, string name, Color colour, int points)
+    {
+        this.ID = ID;
+        this.name = name;
+        this.colour = colour;
+        this.points = points;
+    }
+}
+
+public static class PlayerUtils
+{
+    //im defining these here so that both the stringify and destringify operations reference and utilise the same characters for separating different values
+    //this is really important as there are while loops used in destringifying the results and in order to avoid synchronisation issues if changes are made
+    //the changes only need to be made here
+    static char KeyValuePair = ':';
+    static char NewEntry = '|';
+    static char NewDataType = '&';
+    static char EndData = '`';
+
+    public static FixedString4096Bytes StringifyPlayerInfo(Dictionary<ulong, string> playerNames, Dictionary<ulong, Color> playerColours)
+    {
+        // create the string and its temp
+        string temp = "";
+        FixedString4096Bytes result = "";
+
+        int lastEntryCounter = 0;
+        // Loop through everything in request
+        foreach (KeyValuePair<ulong, string> playerName in playerNames)
+        {
+            temp +=  playerName.Key.ToString() + KeyValuePair + playerName.Value;
+            
+            lastEntryCounter++;
+            if (lastEntryCounter < playerNames.Count)
+                temp += NewEntry;
+        }
+
+        temp += NewDataType;
+
+        lastEntryCounter = 0;
+        // Loop through everything in request
+        foreach (KeyValuePair<ulong, Color> playerColour in playerColours)
+        {
+            temp += playerColour.Key.ToString() + KeyValuePair + SerialiseToXmlString(playerColour.Value);
+
+            lastEntryCounter++;
+            if (lastEntryCounter < playerColours.Count)
+                temp += NewEntry;
+        }
+
+        temp += EndData;
+
+        result = temp;
+
+        Debug.Log($"playerNames: {DictionaryAsString<ulong, string>(playerNames)}");
+        Debug.Log($"Stringify result: {result}");
+
+        return result;
+    }
+
+    public static List<object> DestringifyPlayerInfo(FixedString4096Bytes playersInfoString)
+    {
+        try
+        {
+            List<object> playersInfo = new List<object>();
+
+            Dictionary<ulong, string> playerNames = new Dictionary<ulong, string>();
+            Dictionary<ulong, Color> playerColours = new Dictionary<ulong, Color>();
+
+            //Debug.Log($"playersInfoString: {playersInfoString}");
+
+            // Loop through everything in playersInfo string
+            for (int i = 0; i < playersInfoString.Length; i++)
+            {
+                int crashPreventer = 0;
+
+                //this loop gets each of the player names out and into the dictionary
+                while ((char)playersInfoString[i] != NewDataType && (char)playersInfoString[i] != EndData)
+                {
+                    int crashPreventer2 = 0;
+                    string tempKey = "";
+                    string tempValue = "";
+
+                    //this gets all the characters in the key section
+                    while ((char)playersInfoString[i] != KeyValuePair && (char)playersInfoString[i] != NewEntry && (char)playersInfoString[i] != NewDataType && (char)playersInfoString[i] != EndData)
+                    {
+                        tempKey += (char)playersInfoString[i];
+                        //Debug.Log($"i = {i} -> {i+1}\ntempKey:{tempKey}");
+                        i++;
+
+                        crashPreventer2++;
+                        if (crashPreventer2 > 10000)
+                            break;
+                    }
+
+                    i++;
+
+                    //this gets all the characters in the Value section 
+                    while ((char)playersInfoString[i] != NewEntry && (char)playersInfoString[i] != NewDataType && (char)playersInfoString[i] != EndData)
+                    {
+                        //Debug.Log($"{(char)playersInfoString[i]} != {NewEntry}");
+                        //Debug.Log($"i = {i} -> {i + 1}\ntempValue:{tempValue}");
+                        tempValue += (char)playersInfoString[i];
+                        i++;
+
+                        crashPreventer2++;
+                        if (crashPreventer2 > 10000)
+                            break;
+                    }
+
+                    Debug.Log($"N about to add {{ {tempKey}, {tempValue} }}");
+                    Debug.Log($"N about to add {{ {int.Parse(tempKey)}, {tempValue} }}");
+                    //some ugly conversions here to get from string to ulong *vomits*
+                    playerNames.Add((ulong)int.Parse(tempKey), tempValue);
+
+                    //Debug.Log($"i = {i} -> {i + 1}");
+
+                    crashPreventer++;
+                    if (crashPreventer > 10000)
+                        break;
+                }
+
+                //Debug.Log($"playerNames: {DictionaryAsString<ulong, string>(playerNames)}");
+
+                //making sure our next while loop actually runs
+                if ((char)playersInfoString[i] == NewDataType)
+                    i++;
+
+                //this loop gets each of the player colours out and into the dictionary
+                while ((char)playersInfoString[i] != NewDataType && (char)playersInfoString[i] != EndData)
+                {
+                    int crashPreventer2 = 0;
+                    string tempKey = "";
+                    string tempValue = "";
+
+                    //this gets all the characters in the key section
+                    while ((char)playersInfoString[i] != KeyValuePair && (char)playersInfoString[i] != NewEntry && (char)playersInfoString[i] != NewDataType && (char)playersInfoString[i] != EndData)
+                    {
+                        tempKey += (char)playersInfoString[i];
+                        //Debug.Log($"i = {i} -> {i + 1}\ntempKey:{tempKey}");
+                        i++;
+
+                        crashPreventer2++;
+                        if (crashPreventer2 > 10000)
+                            break;
+                    }
+
+                    i++;
+
+                    //this gets all the characters in the Value section 
+                    while ((char)playersInfoString[i] != NewEntry && (char)playersInfoString[i] != NewDataType && (char)playersInfoString[i] != EndData)
+                    {
+                        //Debug.Log($"i = {i} -> {i + 1}\ntempValue:{tempValue}");
+                        tempValue += (char)playersInfoString[i];
+                        i++;
+
+                        crashPreventer2++;
+                        if (crashPreventer2 > 10000)
+                            break;
+                    }
+
+                    //Debug.Log($"C about to add {{ {tempKey}, {tempValue} }}");
+                    //some ugly conversions here to get from string to ulong *vomits*
+                    playerColours.Add((ulong)int.Parse(tempKey), DeserialiseXmlString(tempValue));
+
+                    //Debug.Log($"i = {i} -> {i + 1}");
+                    //Debug.Log($"{i} < {playersInfoString.Length - 1}");
+                    if (i < playersInfoString.Length - 1)
+                        i++;
+
+                    crashPreventer++;
+                    if (crashPreventer > 10000)
+                        break;
+                }
+
+                //Debug.Log($"playerColours: {DictionaryAsString<ulong, Color>(playerColours)}");
+            }
+
+            playersInfo.Add(playerNames);
+            playersInfo.Add(playerColours);
+
+            return playersInfo;
+        }
+        catch (Exception e)
+        {
+            Debug.LogError(e);
+            return null;
+        }
+    }
+
+    //generic method !!!!! OMG MY GOD !!!  everybody look he is getting good at this whole programming thing ong ong fr fr
+    public static string DictionaryAsString<T1,T2>(Dictionary<T1, T2> dictionary)
+    {
+        string result = "{ ";
+        int lastEntryCounter = 0;
+
+        foreach (KeyValuePair<T1, T2> pair in dictionary)
+        {
+            result += "{ ";
+            result += pair.Key.ToString() + ", ";
+            result += pair.Value.ToString() + " }";
+
+            //this only adds a comma if the current loop is not the last
+            lastEntryCounter++;
+            if (lastEntryCounter < dictionary.Count)
+                result += ", ";
+        }
+
+        result += " }";
+
+        return result;
+    }
+
+    public static FixedString512Bytes SerialiseToXmlString(Color colour)
+    {
+        XmlSerializer serialiser = new XmlSerializer(typeof(Color));
+        StringWriter sw = new StringWriter();
+        serialiser.Serialize(sw, colour);
+        return sw.ToString();
+    }
+
+    public static Color DeserialiseXmlString(string xmlString)
+    {
+        XmlSerializer serialiser = new XmlSerializer(typeof(Color));
+        StringReader sr = new StringReader(xmlString);
+        return (Color)serialiser.Deserialize(sr);
+    }
+}
+
 static class Constants
 {
     public static Dictionary<char, Resource> letterMapping = new Dictionary<char, Resource>() { { 'C', Resource.Cotton }, { 'I', Resource.Iron }, { 'M', Resource.Meat }, { 'G', Resource.Gems }, { 'B', Resource.Bamboo }, { '-', Resource.None } };
     public static Dictionary<int, Structure> idToStructure = new Dictionary<int, Structure>() { { 0, Structure.Village }, { 1, Structure.Road }, { 2, Structure.Township } };
     public static Dictionary<Structure, int> structureToID = new Dictionary<Structure, int>() { { Structure.Village, 0 }, { Structure.Road, 1 }, { Structure.Township, 2 } };
+    public static Dictionary<Structure, int> structureToPoints = new Dictionary<Structure, int>() { { Structure.Village, 2 }, { Structure.Road, 0 }, { Structure.Township, 1 }, { Structure.None, 0 } };
 
     public static int mod(int x, int m)
     {

@@ -87,7 +87,7 @@ public class MenuController : MonoBehaviour
         }
         else if (state == MenuState.LOBBY)
         {
-            Debug.Log(Screen.height);
+            //Debug.Log(Screen.height);
             bTargetPos += 15.6f;
             oTargetPos += 700;
             lTargetPos += 800;
@@ -96,7 +96,7 @@ public class MenuController : MonoBehaviour
 
     private void MoveToLobby()
     {
-        Debug.Log(Screen.height);
+        //Debug.Log(Screen.height);
         bTargetPos -= 15.6f;
         oTargetPos -= 700;
         lTargetPos -= 800;
@@ -104,7 +104,7 @@ public class MenuController : MonoBehaviour
 
     private void MoveToSettings()
     {
-        Debug.Log(Screen.height);
+        //Debug.Log(Screen.height);
         bTargetPos += 15.6f;
         oTargetPos += 700;
         sTargetPos += 800;

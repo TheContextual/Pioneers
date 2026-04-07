@@ -56,7 +56,7 @@ public class ColourPickerControl : MonoBehaviour
     private void OnEnable()
     {
         Color currentColour = GetCurrentColour();
-        Debug.Log($"Sending out: {currentColour}");
+        //Debug.Log($"Sending out: {currentColour}");
         if (sendOutColour != null)
             sendOutColour(currentColour);
     }

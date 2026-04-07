@@ -331,6 +331,7 @@ MonoBehaviour:
   turnUI: {fileID: 5400511058550763315, guid: d412402b14bff3c4c9ada8eff160bc3c, type: 3}
   pauseButton: {fileID: 4114524386131005194, guid: c2f87fad0d5ed3a47b1199aa794e81ab, type: 3}
   pauseUI: {fileID: 623582223663478225, guid: e78bb9ed44c4510458e79f2b0e643fe0, type: 3}
+  scoreUI: {fileID: 2871183115493309120, guid: 046e86c97113d2e42a8a4c2b3570901c, type: 3}
   buildings:
   - {fileID: 11400000, guid: 3ab5884abeb43f04990ed9613b5b3f2f, type: 2}
   - {fileID: 11400000, guid: 904702cc19f663b4d98108a8cbd5cfd1, type: 2}
@@ -343,6 +344,7 @@ MonoBehaviour:
   isMyTurn: 0
   transmuteChance: 100
   transmuteChanceDecrement: 2
+  points: 0
   zoomMultiplier: 3
   minCameraSize: 1
   maxCameraSize: 12

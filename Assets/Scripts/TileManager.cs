@@ -267,7 +267,7 @@ public class TileManager : MonoBehaviour
         if (resourceGenSetting == ResourceGenSetting.RANDOM)
             RandomResourcesGen(numOfTiles, numberList);
 
-        Debug.Log($"resourceGenSetting: {resourceGenSetting}");
+        //Debug.Log($"resourceGenSetting: {resourceGenSetting}");
 
         return numberList;
     }

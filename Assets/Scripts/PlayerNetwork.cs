@@ -48,6 +48,7 @@ public class PlayerNetwork : NetworkBehaviour
     [SerializeField] private GameObject turnUI;
     [SerializeField] private GameObject pauseButton;
     [SerializeField] private GameObject pauseUI;
+    [SerializeField] private GameObject scoreUI;
 
     [SerializeField] private List<Buildings> buildings;
 
@@ -70,8 +71,6 @@ public class PlayerNetwork : NetworkBehaviour
     private GameObject cancelButton;
     private GameObject transmuteButton;
 
-    [SerializeField] private Color playerColour = Color.magenta;
-
     private int internalTurnCounter = -1;
     [SerializeField] private bool isMyTurn = false;
 
@@ -79,6 +78,16 @@ public class PlayerNetwork : NetworkBehaviour
 
     [SerializeField] float transmuteChance = 100f;
     [SerializeField] float transmuteChanceDecrement = 2f;
+
+    [SerializeField] private int points = 0;
+
+    //these two are the properties of each player stored by each player
+    [SerializeField] private string playerName;
+    [SerializeField] private Color playerColour = Color.magenta;
+
+    //these two are only used by the host to keep track of everyone else
+    private Dictionary<ulong, string> playerNames = new Dictionary<ulong, string>();
+    private Dictionary<ulong, Color> playerColours = new Dictionary<ulong, Color>();
 
     private bool CanMakeTrade
     {
@@ -134,13 +143,30 @@ public class PlayerNetwork : NetworkBehaviour
         //  ----------------------------------------
         //           PLAYER IN MAIN GAME CODE
         //  ----------------------------------------
-        Debug.Log($"IN MAIN GAME!!! name:{name} id: {OwnerClientId}");
+        //Debug.Log($"IN MAIN GAME!!! name:{name} id: {OwnerClientId}");
 
         RenameSelf();
 
         if (IsOwner)
         {
-            Debug.Log($"Player colour: {playerColour}");
+            if (IsHost)
+            {
+                isMyTurn = true;
+
+                playerNames.Add(OwnerClientId, playerName);
+                playerColours.Add(OwnerClientId, playerColour);
+
+                //need to put the game into that early placement phase where everyone gets to place somewhere
+                //HELEPLPELPEPLEPL I DONT KNOW HOW TO GO ABOUT THIS
+                // I did come up with an idea though 0-0. hear me out, each person gets a village placement and then pick 3 resources of the ones they don't have
+            }
+
+            if (!IsHost)
+            {
+                //we need to send the player name, and colour data to the host because we can't get it all from network manager at runtime
+                SendPlayerDataServerRpc(OwnerClientId, playerName, playerColour);
+            }
+
 
             playerCamera = GameObject.FindWithTag("MainCamera").GetComponent<Camera>();
 
@@ -172,6 +198,9 @@ public class PlayerNetwork : NetworkBehaviour
                 pauseButton = Instantiate(pauseButton, canvas.transform);
             AddPauseButtonFunctionality();
 
+            if (scoreUI != null)
+                scoreUI = Instantiate(scoreUI, canvas.transform);
+            AddScoreUIFunctionality();
 
             tileManagerScript = Instantiate(tileManager, transform).GetComponent<TileManager>();
 
@@ -180,16 +209,9 @@ public class PlayerNetwork : NetworkBehaviour
             else
                 GetHostBoard();
 
+
             internalTurnCounter = turnCounter.Value;
 
-            if (IsHost)
-            {
-                isMyTurn = true;
-
-                //need to put the game into that early placement phase where everyone gets to place somewhere
-                //HELEPLPELPEPLEPL I DONT KNOW HOW TO GO ABOUT THIS
-                // I did come up with an idea though 0-0. hear me out, each person gets a village placement and then pick 3 resources of the ones they don't have
-            }
 
             UpdateTurnInformation(playerWhoseTurnItIs.Value, turnCounter.Value);
 
@@ -271,7 +293,7 @@ public class PlayerNetwork : NetworkBehaviour
         //           PLAYER IN LOBBY CODE
         //  ----------------------------------------
 
-        Debug.Log("IN MAIN MENU!!!");
+        //Debug.Log("IN MAIN MENU!!!");
 
         if (IsOwner)
         {
@@ -297,6 +319,17 @@ public class PlayerNetwork : NetworkBehaviour
 
             LobbyMenu._instance.playerDisconnecting += DisconnectProcedureInLobby;
         }
+    }
+
+    void OnFinishGame()
+    {
+        //Everything that needs to be done when a game is finished
+
+        //Show leaderboard
+
+
+        //Go back to the main menu
+        DisconnectProcedureInGame();
     }
 
     void Start()
@@ -339,6 +372,18 @@ public class PlayerNetwork : NetworkBehaviour
                 AllowStartBuildDrag();
                 AllowBuildDrag();
             }
+        }
+    }
+
+    [ServerRpc(RequireOwnership = false)]
+    void SendPlayerDataServerRpc(ulong playerID, string playerName, Color playerColour)
+    {
+        Debug.Log($"received call from Player{playerID} with name {playerName} and colour {playerColour}");
+        if (!playerNames.ContainsKey(playerID))
+        {
+            //add the new player
+            playerNames.Add(playerID, playerName);
+            playerColours.Add(playerID, playerColour);
         }
     }
 
@@ -491,7 +536,9 @@ public class PlayerNetwork : NetworkBehaviour
 
         RaycastHit2D hit = Physics2D.Raycast(mousePos, Vector2.zero);
         if (hit)
+        {
             hit.transform.gameObject.GetComponent<HexStuff>().PlaceStructure(mousePos, building, OwnerClientId);
+        }
         else
         {
             tileManagerScript.TryPlaceStructure(3f, mousePos, building, playerColour, OwnerClientId);
@@ -501,6 +548,16 @@ public class PlayerNetwork : NetworkBehaviour
         tileManagerScript.EndAllPreviews();
 
         Destroy(buildingImage.gameObject);
+    }
+
+    //Important to note: this method is only called when the code is already on the server, so no need to call server rpc
+    [ClientRpc]
+    public void ScorePointsClientRpc(ulong ownerId, int numPoints)
+    {
+        //Debug.Log($"Player {ownerId} scored {numPoints}");
+        ScoreboardManager scoreboardManager = scoreUI.GetComponent<ScoreboardManager>();
+        scoreboardManager.AddPlayerPoints(ownerId, numPoints);
+        scoreboardManager.UpdateVisualScoreboard();
     }
 
     void UpdateTurnCounterVisual()
@@ -585,7 +642,7 @@ public class PlayerNetwork : NetworkBehaviour
 
     void UpdateInventoryUI()
     {
-        print($"Updating inventory ui: {inventory.AsString()}");
+        //print($"Updating inventory ui: {inventory.AsString()}");
         tradeUI.GetComponent<InventoryUIFunctionality>().UpdateUI(inventory);
         //yes the inventory is integrated into the tradeUI, you're welcome :D
     }
@@ -640,6 +697,58 @@ public class PlayerNetwork : NetworkBehaviour
         {
             Pray();
         });
+    }
+
+    void AddScoreUIFunctionality()
+    {
+        AddScoreUIFunctionalityServerRpc(OwnerClientId);
+    }
+
+    [ServerRpc(RequireOwnership = false)]
+    void AddScoreUIFunctionalityServerRpc(ulong requesterID)
+    {
+        //Dictionary<ulong, string> playerNames = new Dictionary<ulong, string>();
+        //Dictionary<ulong, Color> playerColours = new Dictionary<ulong, Color>();
+        //
+        //for (int i = 0; i < NetworkManager.Singleton.ConnectedClientsList.Count; i++)
+        //{
+        //    Debug.Log($"playerNamebeingprinted: {NetworkManager.Singleton.ConnectedClients[(ulong)i].PlayerObject.GetComponent<PlayerNetwork>().playerName}");
+        //    playerNames.Add((ulong)i, NetworkManager.Singleton.ConnectedClients[(ulong)i].PlayerObject.GetComponent<PlayerNetwork>().playerName);
+        //    playerColours.Add((ulong)i, NetworkManager.Singleton.ConnectedClients[(ulong)i].PlayerObject.GetComponent<PlayerNetwork>().playerColour);
+        //}
+
+        FixedString4096Bytes playersInfoString = PlayerUtils.StringifyPlayerInfo(playerNames, playerColours);
+
+        for (int i = 0; i < NetworkManager.Singleton.ConnectedClientsList.Count; i++)
+        {
+            NetworkManager.Singleton.ConnectedClients[(ulong)i].PlayerObject.GetComponent<PlayerNetwork>().AddScoreUIFunctionalityClientRpc(playersInfoString);
+        }
+    }
+
+    [ClientRpc]
+    void AddScoreUIFunctionalityClientRpc(FixedString4096Bytes playersInfoString)
+    {
+        List<object> playersInfoResult = PlayerUtils.DestringifyPlayerInfo(playersInfoString);
+
+        Dictionary<ulong, string> playerNames = (Dictionary<ulong, string>)playersInfoResult[0];
+        Dictionary<ulong, Color> playerColours = (Dictionary<ulong, Color>)playersInfoResult[1];
+
+        //Debug.Log($"playerNames: {PlayerUtils.DictionaryAsString<ulong, string>(playerNames)}:");
+        //Debug.Log($"playerColours: {PlayerUtils.DictionaryAsString<ulong, Color>(playerColours)}");        
+
+        if (scoreUI != null)
+        {
+            ScoreboardManager scoreboardManager = scoreUI.GetComponent<ScoreboardManager>();
+
+            //this is dangerous, we are iterating over TWO dictionaries
+            //there is no guarantee that both dictionaries will have the same count and we are just assuming/hoping
+            foreach (KeyValuePair<ulong, string> pair in playerNames)
+            {
+                scoreboardManager.playerList.Add(new PlayerInfo(pair.Key, playerNames[pair.Key], playerColours[pair.Key], 0));
+            }
+
+            scoreboardManager.UpdateVisualScoreboard();
+        }
     }
 
     void AddBuildUIFunctionality()
@@ -865,6 +974,8 @@ public class PlayerNetwork : NetworkBehaviour
         */
 
         name = newName;
+
+        playerName = newName;
     }
 
     public void CommitTradeOffer(ulong tradeInitiator, ulong receiver, TradeInfo tradeInfo)
@@ -1267,16 +1378,16 @@ public class PlayerNetwork : NetworkBehaviour
         //deserialising the data
         Buildings building = buildings[iBuilding];
 
-        Debug.Log($"serialised: {iBuilding}");
+        //Debug.Log($"serialised: {iBuilding}");
         string str = "deserialised: ";
         str += $"\t{building.name}\n";
         str += $"\t\t{building.type}\n";
         str += $"\t\t{building.recipe}\n";
-        Debug.Log(str);
+        //Debug.Log(str);
 
         if (requesterID == playerWhoseTurnItIs.Value)
         {
-            Debug.Log($"does player {requesterID} have enough to afford {building.name}? {NetworkManager.Singleton.ConnectedClients[requesterID].PlayerObject.GetComponent<PlayerNetwork>().inventory.ContainsAll(building.recipe)}");
+            //Debug.Log($"does player {requesterID} have enough to afford {building.name}? {NetworkManager.Singleton.ConnectedClients[requesterID].PlayerObject.GetComponent<PlayerNetwork>().inventory.ContainsAll(building.recipe)}");
 
             if (NetworkManager.Singleton.ConnectedClients[requesterID].PlayerObject.GetComponent<PlayerNetwork>().inventory.ContainsAll(building.recipe))
             {
@@ -1292,6 +1403,7 @@ public class PlayerNetwork : NetworkBehaviour
                         {
                             PlayerNetwork client = NetworkManager.Singleton.ConnectedClients[(ulong)i].PlayerObject.GetComponent<PlayerNetwork>();
                             client.TryConstructOnCornerClientRpc(tileCoords, cornerIndex, iBuilding, NetworkManager.Singleton.ConnectedClients[requesterID].PlayerObject.GetComponent<PlayerNetwork>().playerColour, requesterID);
+                            client.ScorePointsClientRpc(requesterID, Constants.structureToPoints[building.name]);  //scoring points at this point in the code as this is when placing is authorised by server
                         }
                     }
                 }
@@ -1362,6 +1474,7 @@ public class PlayerNetwork : NetworkBehaviour
                         {
                             PlayerNetwork client = NetworkManager.Singleton.ConnectedClients[(ulong)i].PlayerObject.GetComponent<PlayerNetwork>();
                             client.TryConstructOnEdgeClientRpc(tileCoords, edgeIndex, iBuilding, NetworkManager.Singleton.ConnectedClients[requesterID].PlayerObject.GetComponent<PlayerNetwork>().playerColour, requesterID);
+                            client.ScorePointsClientRpc(requesterID, Constants.structureToPoints[building.name]);  //scoring points at this point in the code as this is when placing is authorised by server
                         }
                     }
                 }
@@ -1734,7 +1847,7 @@ public class PlayerNetwork : NetworkBehaviour
         if (IsOwner)
         {
             Color colour = LobbyMenu._instance.GetBoatColour();
-            FixedString512Bytes colourString = SerialiseToXmlString(colour);
+            FixedString512Bytes colourString = PlayerUtils.SerialiseToXmlString(colour);
             CollectBoatColoursServerRpc(disconnectedClientId, colourString, OwnerClientId);
         }
     }
@@ -1785,7 +1898,7 @@ public class PlayerNetwork : NetworkBehaviour
 
             for (int i = 0; i < colourStrings.Length; i++)
             {
-                colours.Add(clientIdsMapping[i], DeserialiseXmlString(colourStrings[i].ToString()));
+                colours.Add(clientIdsMapping[i], PlayerUtils.DeserialiseXmlString(colourStrings[i].ToString()));
             }
 
             //we update the lobby menu information
@@ -1794,7 +1907,7 @@ public class PlayerNetwork : NetworkBehaviour
             //stops us from resubscribing over and over again
             if (!boatColourSubbed)
             {
-                Debug.Log("WE ARE SUBBING");
+                //Debug.Log("WE ARE SUBBING");
                 LobbyMenu._instance.sendBoatColour += UpdateBoatColour;
                 boatColourSubbed = true;
                 if (IsHost)
@@ -1808,7 +1921,7 @@ public class PlayerNetwork : NetworkBehaviour
     private void UpdateBoatColour(Color colour)
     {
         //Debug.Log($"updating boat colour {colour}");
-        FixedString512Bytes colourString = SerialiseToXmlString(colour);
+        FixedString512Bytes colourString = PlayerUtils.SerialiseToXmlString(colour);
         UpdateBoatColourServerRpc(NetworkObjectId - 1, colourString);
 
         //need to update player colour on everyone's screen
@@ -1820,7 +1933,7 @@ public class PlayerNetwork : NetworkBehaviour
         // which is also what determines their boat's position
         // the minus one is just there because it starts counting at 1 not 0, probably because network manager is 0 but idrk 
 
-        Debug.Log($"Player colour: ({OwnerClientId}) {playerColour}");
+        //Debug.Log($"Player colour: ({OwnerClientId}) {playerColour}");
     }
 
     [ServerRpc(RequireOwnership = false)]
@@ -1838,7 +1951,7 @@ public class PlayerNetwork : NetworkBehaviour
     void UpdateBoatColourClientRpc(ulong netIdWhichIsTheSameAsBoatIndex, FixedString512Bytes colourString)
     {
         //Debug.Log($"updating boat colourString Client {colourString}");
-        Color colour = DeserialiseXmlString(colourString.ToString());
+        Color colour = PlayerUtils.DeserialiseXmlString(colourString.ToString());
 
         if (IsOwner)
         {
@@ -1930,20 +2043,4 @@ public class PlayerNetwork : NetworkBehaviour
         result += "]";
         return result;
     }
-
-    FixedString512Bytes SerialiseToXmlString(Color colour)
-    {
-        XmlSerializer serialiser = new XmlSerializer(typeof(Color));
-        StringWriter sw = new StringWriter();
-        serialiser.Serialize(sw, colour);
-        return sw.ToString();
-    }
-
-    Color DeserialiseXmlString(string xmlString)
-    {
-        XmlSerializer serialiser = new XmlSerializer(typeof(Color));
-        StringReader sr = new StringReader(xmlString);
-        return (Color)serialiser.Deserialize(sr);
-    }
-
 }

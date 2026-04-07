@@ -25,7 +25,7 @@ public class InventoryUIFunctionality : MonoBehaviour
         int gems = 0;
         int bamboo = 0;
 
-        Debug.Log($"invString: {inventory.AsString()}");
+        //Debug.Log($"invString: {inventory.AsString()}");
 
         //deserialising just in case we aren't on the server
         List<Resource> inventoryList = ResourceUtils.DestringifyResources(inventory.AsString());
@@ -55,7 +55,7 @@ public class InventoryUIFunctionality : MonoBehaviour
             }
         }
 
-        Debug.Log($"cotton: {cotton}\niron: {iron}\nmeat: {meat}\ngems: {gems}\nbamboo: {bamboo}\n");
+        //Debug.Log($"cotton: {cotton}\niron: {iron}\nmeat: {meat}\ngems: {gems}\nbamboo: {bamboo}\n");
 
         CottonText.text = cotton.ToString();
         IronText.text = iron.ToString();
