@@ -3,10 +3,10 @@ Each icon has a 200 px border around it, to keep it centered, and tries to be as
 Resources need to be easily identifiable in an instant and therefore need unique colour identities.
 
 Primary identifying colours:
-Grain     ->  
-Metal     ->  Gold/Yellow #A07A2C
-Livestock ->  Green #516B1D
-Stone     ->  Gray #6B6B59
-Wood      ->  Brown #703A1F
+Grain     ->  Yellow #A07A2C
+Metal     ->  D.Gray #444651
+Livestock ->  Green  #516B1D
+Stone     ->  L.Gray #B7B7B7
+Wood      ->  Brown  #703A1F
 
-In testing, a lot of these things want to share the same colours, we could also have colour pairs for each one instead which could help each stand out
+Each has its own colour, but each must also have their own silhouettes that are instantly recognisable and different

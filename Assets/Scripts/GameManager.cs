@@ -64,15 +64,15 @@ public static class ResourceUtils
     public static char GetCharacter(Resource resource)
     {
         if (resource == Resource.Grain)
-            return 'C';
-        if (resource == Resource.Metal)
-            return 'I';
-        if (resource == Resource.Livestock)
-            return 'M';
-        if (resource == Resource.Stone)
             return 'G';
+        if (resource == Resource.Metal)
+            return 'M';
+        if (resource == Resource.Livestock)
+            return 'L';
+        if (resource == Resource.Stone)
+            return 'S';
         if (resource == Resource.Wood)
-            return 'B';
+            return 'W';
         if (resource == Resource.None)
             return '-';
         return '!';
@@ -81,17 +81,17 @@ public static class ResourceUtils
     public static Color GetColour(Resource resource)
     {
         if (resource == Resource.Grain)
-            return new Color(184f / 255f, 250f / 255f, 145f / 255f);
+            return new Color(232 / 255f, 173 / 255f, 50 / 255f);
         if (resource == Resource.Metal)
-            return new Color(154f / 255f, 79f / 255f, 47f / 255f);
+            return new Color(68 / 255f, 70 / 255f, 81 / 255f);
         if (resource == Resource.Livestock)
-            return new Color(255f / 255f, 248f / 255f, 121f / 255f);
+            return new Color(81 / 255f, 107 / 255f, 29 / 255f);
         if (resource == Resource.Stone)
-            return new Color(185f / 255f, 185f / 255f, 185f / 255f);
+            return new Color(183 / 255f, 183 / 255f, 183 / 255f);
         if (resource == Resource.Wood)
-            return new Color(96f / 255f, 147f / 255f, 116f / 255f);
+            return new Color(112 / 255f, 58 / 255f, 31 / 255f);
         if (resource == Resource.None)
-            return new Color(255f / 255f, 255f / 255f, 255f / 255f);
+            return new Color(255 / 255f, 255 / 255f, 255 / 255f);
         return new Color(0, 0, 0);
     }
 
