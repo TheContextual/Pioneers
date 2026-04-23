@@ -592,6 +592,14 @@ public class PlayerNetwork : NetworkBehaviour
     void PrayerResult(List<PlayerResourcePair> prayerResult, int diceResult)
     {
         string resourcesGained = "";
+
+        string resourcesTest = "global resources from prayer:\n";
+        for (int i = 0; i < prayerResult.Count; i++)
+        {
+            resourcesTest += $"{prayerResult[i].resource} for {prayerResult[i].ownerID}";
+        }
+        Debug.Log(resourcesTest);
+
         for (int i = 0; i < prayerResult.Count; i++)
         {
             //in case that element in the prayer result relates to us
