@@ -1725,8 +1725,10 @@ public class PlayerNetwork : NetworkBehaviour
         for (int i = 0; i < types.Count; i++)
         {
             //this GetChild assumes the inventory objects are organised the same as the resources in Resource enum and uses those as indices
-            tradeUI.transform.GetChild((int)types[i]).GetComponentInChildren<Animator>().Play("InventoryResourceAdd");
+            tradeUI.transform.GetChild((int)types[i]).GetComponentInChildren<Animator>().SetTrigger("Add");
         }
+
+
     }
 
     void AnimateRemove(List<Resource> resources)
@@ -1736,11 +1738,11 @@ public class PlayerNetwork : NetworkBehaviour
         for (int i = 0; i < types.Count; i++)
         {
             //this GetChild assumes the inventory objects are organised the same as the resources in Resource enum and uses those as indices
-            tradeUI.transform.GetChild((int)types[i]).GetComponentInChildren<Animator>().Play("InventoryResourceRemove");
+            tradeUI.transform.GetChild((int)types[i]).GetComponentInChildren<Animator>().SetTrigger("Remove");
         }
     }
 
-    
+
 
 
 

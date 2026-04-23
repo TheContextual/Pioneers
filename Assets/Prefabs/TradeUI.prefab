@@ -3393,7 +3393,7 @@ GameObject:
   m_Component:
   - component: {fileID: 637473812717907891}
   m_Layer: 0
-  m_Name: Meat
+  m_Name: Livestock
   m_TagString: Untagged
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0

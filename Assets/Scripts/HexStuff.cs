@@ -32,6 +32,8 @@ public class HexStuff : MonoBehaviour
     [SerializeField] private TextMeshPro diceNumberText;
     [SerializeField] private TextMeshPro hexCoordsText;
 
+    [SerializeField] private Animator animator;
+
     [SerializeField] private int diceNumber;
 
     Vector2[] hexCornerPositions = { new Vector2(0, 1), new Vector2(SQUARE_ROOT_3 * 0.5f, 0.5f), new Vector2(SQUARE_ROOT_3 * 0.5f, -0.5f), new Vector2(0, -1), new Vector2(-SQUARE_ROOT_3 * 0.5f, -0.5f), new Vector2(-SQUARE_ROOT_3 * 0.5f, 0.5f) };
@@ -196,6 +198,10 @@ public class HexStuff : MonoBehaviour
         hexCoordsText.text = hexCoordinates.ToString();
     }
 
+    public void Flash()
+    {
+        animator.SetTrigger("Flash");
+    }
 
     //......................
     //CORNER PLACEMENT STUFF
