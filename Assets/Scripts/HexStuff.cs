@@ -29,12 +29,12 @@ public class HexStuff : MonoBehaviour
 
     [SerializeField] private SpriteRenderer filling;
     [SerializeField] private TextMeshPro resourceText;
-    [SerializeField] private TextMeshPro diceNumberText;
+    [SerializeField] private TextMeshPro numberText;
     [SerializeField] private TextMeshPro hexCoordsText;
 
     [SerializeField] private Animator animator;
 
-    [SerializeField] private int diceNumber;
+    [SerializeField] private int number;
 
     Vector2[] hexCornerPositions = { new Vector2(0, 1), new Vector2(SQUARE_ROOT_3 * 0.5f, 0.5f), new Vector2(SQUARE_ROOT_3 * 0.5f, -0.5f), new Vector2(0, -1), new Vector2(-SQUARE_ROOT_3 * 0.5f, -0.5f), new Vector2(-SQUARE_ROOT_3 * 0.5f, 0.5f) };
     Vector2[] hexEdgePositions = { new Vector2(0.433f, 0.75f), new Vector2(SQUARE_ROOT_3 * 0.5f, 0), new Vector2(0.433f, -0.75f), new Vector2(-0.433f, -0.75f), new Vector2(-SQUARE_ROOT_3 * 0.5f, 0), new Vector2(-0.433f, 0.75f) };
@@ -91,16 +91,16 @@ public class HexStuff : MonoBehaviour
         }
     }
 
-    public int DiceNumber
+    public int Number
     {
         get
         {
-            return diceNumber;
+            return number;
         }
         set
         {
-            diceNumber = value;
-            diceNumberText.text = value.ToString();
+            number = value;
+            numberText.text = value.ToString();
         }
     }
 

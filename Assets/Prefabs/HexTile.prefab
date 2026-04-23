@@ -89,10 +89,10 @@ MonoBehaviour:
   tileResource: 5
   filling: {fileID: 1431237824961867661}
   resourceText: {fileID: 4067253689426134720}
-  diceNumberText: {fileID: 8753564904813056448}
+  numberText: {fileID: 8753564904813056448}
   hexCoordsText: {fileID: 3826751623892224780}
   animator: {fileID: 3880228613432593826}
-  diceNumber: 0
+  number: 0
   hexCornersPreview: 000000000000000000000000000000000000000000000000
   hexEdgesPreview: 000000000000000000000000000000000000000000000000
   previewCircleList: {fileID: 4880266662351620762}

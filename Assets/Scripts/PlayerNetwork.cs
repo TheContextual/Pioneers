@@ -589,31 +589,9 @@ public class PlayerNetwork : NetworkBehaviour
         PrayServerRpc(OwnerClientId);
     }
 
-    void PrayerResult(List<PlayerResourcePair> prayerResult, int diceResult)
+    void PrayerResult(int diceResult)
     {
-        string resourcesGained = "";
-
-        string resourcesTest = "global resources from prayer:\n";
-        for (int i = 0; i < prayerResult.Count; i++)
-        {
-            resourcesTest += $"{prayerResult[i].resource} for {prayerResult[i].ownerID}";
-        }
-        Debug.Log(resourcesTest);
-
-        for (int i = 0; i < prayerResult.Count; i++)
-        {
-            //in case that element in the prayer result relates to us
-            if (prayerResult[i].ownerID == OwnerClientId)
-            {
-                resourcesGained += prayerResult[i].resource + ", ";
-                //add those resources to our pool
-                AddToInventory(new List<Resource>() { prayerResult[i].resource }, OwnerClientId);
-            }
-        }
-
-        Debug.Log("The gods have blessed the number " + diceResult + " which has awarded you with " + resourcesGained);
-
-        CreateNotificationForGods(diceResult);
+        
     }
 
     private string ListToString(List<Resource> resources)
@@ -1532,16 +1510,12 @@ public class PlayerNetwork : NetworkBehaviour
                 {
                     hasPrayed.Value = true;
 
-                    int diceResult;
-                    List<PlayerResourcePair> prayerResult = tileManagerScript.Pray(out diceResult);
-
-                    //with the prayer result, we gonna have to give the appropriate resource to each player
-                    FixedString128Bytes encodedPrayerResult = EncodePrayerResult(prayerResult);
+                    int diceResult = tileManagerScript.RollTwoDice();
 
                     //this loops through the clients and calls the client rpc given the prayer results
                     for (int i = 0; i < NetworkManager.Singleton.ConnectedClientsList.Count; i++)
                     {
-                        NetworkManager.Singleton.ConnectedClients[(ulong)i].PlayerObject.GetComponent<PlayerNetwork>().PrayClientRpc(encodedPrayerResult, diceResult);
+                        NetworkManager.Singleton.ConnectedClients[(ulong)i].PlayerObject.GetComponent<PlayerNetwork>().PrayClientRpc(diceResult);
                     }
                 }
                 else
@@ -1561,11 +1535,25 @@ public class PlayerNetwork : NetworkBehaviour
     }
 
     [ClientRpc]
-    public void PrayClientRpc(FixedString128Bytes encodedPrayerResult, int diceResult)
+    public void PrayClientRpc(int diceResult)
     {
-        List<PlayerResourcePair> prayerResult = DecodePrayerResult(encodedPrayerResult);
         if (IsOwner)
-            PrayerResult(prayerResult, diceResult);
+        {
+            string resourcesGained = "";
+
+            List<Resource> harvest = tileManagerScript.Pray(OwnerClientId, diceResult);
+
+            for (int i = 0; i < harvest.Count; i++)
+            {
+                resourcesGained += harvest[i] + ", ";
+                //add those resources to our pool
+                AddToInventory(new List<Resource>() { harvest[i] }, OwnerClientId);
+            }
+
+            Debug.Log("The gods have blessed the number " + diceResult + " which has awarded you with " + resourcesGained);
+
+            CreateNotificationForGods(diceResult);
+        }
     }
 
     FixedString128Bytes EncodePrayerResult(List<PlayerResourcePair> prayerResult)

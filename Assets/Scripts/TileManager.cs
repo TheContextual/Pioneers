@@ -501,7 +501,7 @@ public class TileManager : MonoBehaviour
         currentTile.HexCoordinates = new Vector3Int(q, s, r);
         currentTile.SetVisualHexCoords();
         currentTile.TileResource = tileResourceList[index];
-        currentTile.DiceNumber = diceNumberList[index];
+        currentTile.Number = diceNumberList[index];
 
         //keeps track of the bounds of the set of tiles, this is used to limit panning in game
         UpdateMinMax(hexTiles[hexTiles.Count - 1]);
@@ -529,42 +529,44 @@ public class TileManager : MonoBehaviour
         return null;
     }
 
-    //this method needs to be called from server only as it is accessing network manager's singleton
-    public List<PlayerResourcePair> Pray(out int diceResult)
+    public int RollTwoDice()
     {
-        diceResult = RollTwoDiceNoSeven();
+        return RollTwoDiceNoSeven();
+    }
 
-        List<PlayerResourcePair> playerResourcePair = new List<PlayerResourcePair>();
+    //this method needs to be called from server only as it is accessing network manager's singleton
+    public List<Resource> Pray(ulong player, int diceResult)
+    {
+        List<Resource> harvest = new List<Resource>();
 
-        //this function also needs to analyse the board for the number and give resources to all the players that need it
         for (int i = 0; i < hexTiles.Count; i++)
         {
-            //in case the number in the hex matches that of the rolled result
             HexStuff hexTile = hexTiles[i].GetComponent<HexStuff>();
-            if (hexTile.DiceNumber == diceResult)
+            if (hexTile.Number == diceResult)
             {
-                //looping through all the corners
+                hexTile.Flash();
+
                 for (int j = 0; j < hexTile.HexCorners.Length; j++)
                 {
-                    //in case there is a structure there
-                    if (hexTile.HexCorners[j].structure != Structure.None)
+                    //add 1 resource for village
+                    if (hexTile.HexCorners[j].structure == Structure.Village
+                        && hexTile.HexCorners[j].ownerID == player)
                     {
-                        //add 1 resource for village
-                        if (hexTile.HexCorners[j].structure == Structure.Village)
-                            playerResourcePair.Add(new PlayerResourcePair(hexTile.HexCorners[j].ownerID, hexTile.TileResource));
-
-                        //add 2 resources for township
-                        if (hexTile.HexCorners[j].structure == Structure.Township)
-                        {
-                            playerResourcePair.Add(new PlayerResourcePair(hexTile.HexCorners[j].ownerID, hexTile.TileResource));
-                            playerResourcePair.Add(new PlayerResourcePair(hexTile.HexCorners[j].ownerID, hexTile.TileResource));
-                        }
+                        harvest.Add(hexTile.TileResource);
+                    }
+                    else
+                    //add 2 resources for township
+                    if (hexTile.HexCorners[j].structure == Structure.Township
+                        && hexTile.HexCorners[j].ownerID == player)
+                    {
+                        harvest.Add(hexTile.TileResource);
+                        harvest.Add(hexTile.TileResource);
                     }
                 }
             }
         }
 
-        return playerResourcePair;
+        return harvest;
     }
 
     HexStuff previousHexTile;
