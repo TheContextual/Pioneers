@@ -407,12 +407,12 @@ public struct MapInfo : INetworkSerializable
     [SerializeField] public Resource[] tileResourceList;
     [SerializeField] public int[] diceNumberList;
 
-    public void AddHexCoordinates(List<GameObject> tileObjects)
+    public void AddHexCoordinates(List<HexStuff> tileObjects)
     {
         hexCoords = new Vector3Int[tileObjects.Count];
         for (int i = 0; i < tileObjects.Count; i++)
         {
-            hexCoords[i] = tileObjects[i].GetComponent<HexStuff>().HexCoordinates;
+            hexCoords[i] = tileObjects[i].HexCoordinates;
         }
     }
 

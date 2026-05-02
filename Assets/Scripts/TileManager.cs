@@ -9,7 +9,7 @@ using static UnityEngine.RuleTile.TilingRuleOutput;
 public class TileManager : MonoBehaviour
 {
     [SerializeField] private GameObject tilePrefab;
-    [SerializeField] private List<GameObject> hexTiles = new List<GameObject>();
+    [SerializeField] private List<HexStuff> hexTiles = new List<HexStuff>();
     [SerializeField] private int mapSize = 3;
     private int numOfTiles;
     [SerializeField] private List<Resource> tileResourceList = new List<Resource>();
@@ -55,7 +55,7 @@ public class TileManager : MonoBehaviour
                 //this stops the rhombus shape from happening
                 if (r <= mapSize && r >= -mapSize)
                 {   
-                    CreateTileAt(hexIndex, q, s, r);
+                    hexTiles.Add(CreateTileAt(hexIndex, q, s, r));
                     hexIndex++;
                 }
             }
@@ -479,6 +479,11 @@ public class TileManager : MonoBehaviour
         return result;
     }
 
+    /// <summary>
+    /// <para> . </para>
+    /// This keeps track of the bounds of the set of tiles, this is used to limit panning in game
+    /// <para> . </para>
+    /// </summary>
     void UpdateMinMax(GameObject tile)
     {
         if (tile.transform.position.x < minX)
@@ -491,27 +496,27 @@ public class TileManager : MonoBehaviour
             maxY = tile.transform.position.y;
     }
 
-    void CreateTileAt(int index, int q, int s, int r)
+    HexStuff CreateTileAt(int index, int q, int s, int r)
     {
-        //creates and adds a new tile to the list
-        hexTiles.Add(Instantiate(tilePrefab, transform));
+        GameObject t = Instantiate(tilePrefab, transform);
 
-        HexStuff currentTile = hexTiles[hexTiles.Count - 1].GetComponent<HexStuff>();
+        HexStuff tile = t.GetComponent<HexStuff>();
 
-        currentTile.HexCoordinates = new Vector3Int(q, s, r);
-        currentTile.SetVisualHexCoords();
-        currentTile.TileResource = tileResourceList[index];
-        currentTile.Number = diceNumberList[index];
+        tile.HexCoordinates = new Vector3Int(q, s, r);
+        tile.SetVisualHexCoords();
+        tile.TileResource = tileResourceList[index];
+        tile.Number = diceNumberList[index];
 
-        //keeps track of the bounds of the set of tiles, this is used to limit panning in game
-        UpdateMinMax(hexTiles[hexTiles.Count - 1]);
+        UpdateMinMax(t);
 
-        currentTile.TryConstructOnCornerTileManager += TryConstructOnCorner;
-        currentTile.TryConstructOnEdgeTileManager += TryConstructOnEdge;
-        currentTile.StartPreviewCornerTileManager += StartCornerPreview;
-        currentTile.EndPreviewCornerTileManager += EndCornerPreview;
-        currentTile.StartPreviewEdgeTileManager += StartEdgePreview;
-        currentTile.EndPreviewEdgeTileManager += EndEdgePreview;
+        tile.TryConstructOnCornerTileManager += TryConstructOnCorner;
+        tile.TryConstructOnEdgeTileManager += TryConstructOnEdge;
+        tile.StartPreviewCornerTileManager += StartCornerPreview;
+        tile.EndPreviewCornerTileManager += EndCornerPreview;
+        tile.StartPreviewEdgeTileManager += StartEdgePreview;
+        tile.EndPreviewEdgeTileManager += EndEdgePreview;
+
+        return tile;
     }
 
     HexStuff FindHextileByCoords(Vector3Int tileCoords)
