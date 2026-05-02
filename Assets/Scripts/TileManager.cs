@@ -136,18 +136,18 @@ public class TileManager : MonoBehaviour
         float lockedWeightValue = 5f;
 
         //declare the weights
-        float cottonWeight = 20f;
-        float ironWeight = 20f;
-        float meatWeight = 20f;
-        float gemsWeight = 20f;
-        float bambooWeight = 20f;
+        float grainWeight = 20f;
+        float metalWeight = 20f;
+        float livestockWeight = 20f;
+        float stoneWeight = 20f;
+        float woodWeight = 20f;
 
         //declare the counting variables
-        int cottonCount = 0;
-        int ironCount = 0;
-        int meatCount = 0;
-        int gemsCount = 0;
-        int bambooCount = 0;
+        int grainCount = 0;
+        int metalCount = 0;
+        int livestockCount = 0;
+        int stoneCount = 0;
+        int woodCount = 0;
 
         int numLockedWeights = 0;
 
@@ -157,19 +157,19 @@ public class TileManager : MonoBehaviour
             randomNumber = Random.Range(0.01f, 101f);
 
             //got sheep
-            if (randomNumber <= cottonWeight)
+            if (randomNumber <= grainWeight)
                 returnList.Add(Resource.Grain);
             //got brick
-            else if (randomNumber > cottonWeight && randomNumber <= ironWeight + cottonWeight)
+            else if (randomNumber > grainWeight && randomNumber <= metalWeight + grainWeight)
                 returnList.Add(Resource.Metal);
             //got hay
-            else if (randomNumber > ironWeight + cottonWeight && randomNumber <= meatWeight + ironWeight + cottonWeight)
+            else if (randomNumber > metalWeight + grainWeight && randomNumber <= livestockWeight + metalWeight + grainWeight)
                 returnList.Add(Resource.Livestock);
             //got rock
-            else if (randomNumber > meatWeight + ironWeight + cottonWeight && randomNumber <= gemsWeight + meatWeight + ironWeight + cottonWeight)
+            else if (randomNumber > livestockWeight + metalWeight + grainWeight && randomNumber <= stoneWeight + livestockWeight + metalWeight + grainWeight)
                 returnList.Add(Resource.Stone);
             //got wood
-            else if (randomNumber > gemsWeight + meatWeight + ironWeight + cottonWeight && randomNumber <= bambooWeight + gemsWeight + meatWeight + ironWeight + cottonWeight)
+            else if (randomNumber > stoneWeight + livestockWeight + metalWeight + grainWeight && randomNumber <= woodWeight + stoneWeight + livestockWeight + metalWeight + grainWeight)
                 returnList.Add(Resource.Wood);
             //something went wrong with the percentages if this gets called (actually no this can just be desert :O)
             else
@@ -179,75 +179,75 @@ public class TileManager : MonoBehaviour
             for (int i = 0; i < returnList.Count; i++)
             {
                 if (returnList[i] == Resource.Grain)
-                    cottonCount++;
+                    grainCount++;
                 if (returnList[i] == Resource.Metal)
-                    ironCount++;
+                    metalCount++;
                 if (returnList[i] == Resource.Livestock)
-                    meatCount++;
+                    livestockCount++;
                 if (returnList[i] == Resource.Stone)
-                    gemsCount++;
+                    stoneCount++;
                 if (returnList[i] == Resource.Wood)
-                    bambooCount++;
+                    woodCount++;
             }
 
             // \/ \/ \/  adjust weights based on count  \/ \/ \/
 
             //locks any excessive resources to a weight of 5%
-            if (cottonCount > ironCount || cottonCount > meatCount || cottonCount > gemsCount || cottonCount > bambooCount)
+            if (grainCount > metalCount || grainCount > livestockCount || grainCount > stoneCount || grainCount > woodCount)
             {
-                cottonWeight = lockedWeightValue;
+                grainWeight = lockedWeightValue;
                 numLockedWeights++;
             }
-            if (ironCount > cottonCount || ironCount > meatCount || ironCount > gemsCount || ironCount > bambooCount)
+            if (metalCount > grainCount || metalCount > livestockCount || metalCount > stoneCount || metalCount > woodCount)
             { 
-                ironWeight = lockedWeightValue;
+                metalWeight = lockedWeightValue;
                 numLockedWeights++;
             }
-            if (meatCount > ironCount || meatCount > cottonCount || meatCount > gemsCount || meatCount > bambooCount)
+            if (livestockCount > metalCount || livestockCount > grainCount || livestockCount > stoneCount || livestockCount > woodCount)
             {
-                meatWeight = lockedWeightValue;
+                livestockWeight = lockedWeightValue;
                 numLockedWeights++;
             }
-            if (gemsCount > ironCount || gemsCount > meatCount || gemsCount > cottonCount || gemsCount > bambooCount)
+            if (stoneCount > metalCount || stoneCount > livestockCount || stoneCount > grainCount || stoneCount > woodCount)
             {
-                gemsWeight = lockedWeightValue;
+                stoneWeight = lockedWeightValue;
                 numLockedWeights++;
             }
-            if (bambooCount > ironCount || bambooCount > meatCount || bambooCount > gemsCount || bambooCount > cottonCount)
+            if (woodCount > metalCount || woodCount > livestockCount || woodCount > stoneCount || woodCount > grainCount)
             {
-                bambooWeight = lockedWeightValue;
+                woodWeight = lockedWeightValue;
                 numLockedWeights++;
             }
 
 
             //sets any non-excessive weights to be divided equally out of 100 (sort of)
-            if (!(cottonCount > ironCount || cottonCount > meatCount || cottonCount > gemsCount || cottonCount > bambooCount))
+            if (!(grainCount > metalCount || grainCount > livestockCount || grainCount > stoneCount || grainCount > woodCount))
             {
-                cottonWeight = (100f - (lockedWeightValue * numLockedWeights)) / (5 - numLockedWeights);
+                grainWeight = (100f - (lockedWeightValue * numLockedWeights)) / (5 - numLockedWeights);
             }
-            if (!(ironCount > cottonCount || ironCount > meatCount || ironCount > gemsCount || ironCount > bambooCount))
+            if (!(metalCount > grainCount || metalCount > livestockCount || metalCount > stoneCount || metalCount > woodCount))
             {
-                ironWeight = (100f - (lockedWeightValue * numLockedWeights)) / (5 - numLockedWeights);
+                metalWeight = (100f - (lockedWeightValue * numLockedWeights)) / (5 - numLockedWeights);
             }
-            if (!(meatCount > ironCount || meatCount > cottonCount || meatCount > gemsCount || meatCount > bambooCount))
+            if (!(livestockCount > metalCount || livestockCount > grainCount || livestockCount > stoneCount || livestockCount > woodCount))
             {
-                meatWeight = (100f - (lockedWeightValue * numLockedWeights)) / (5 - numLockedWeights);
+                livestockWeight = (100f - (lockedWeightValue * numLockedWeights)) / (5 - numLockedWeights);
             }
-            if (!(gemsCount > ironCount || gemsCount > meatCount || gemsCount > cottonCount || gemsCount > bambooCount))
+            if (!(stoneCount > metalCount || stoneCount > livestockCount || stoneCount > grainCount || stoneCount > woodCount))
             {
-                gemsWeight = (100f - (lockedWeightValue * numLockedWeights)) / (5 - numLockedWeights);
+                stoneWeight = (100f - (lockedWeightValue * numLockedWeights)) / (5 - numLockedWeights);
             }
-            if (!(bambooCount > ironCount || bambooCount > meatCount || bambooCount > gemsCount || bambooCount > cottonCount))
+            if (!(woodCount > metalCount || woodCount > livestockCount || woodCount > stoneCount || woodCount > grainCount))
             {
-                bambooWeight = (100f - (lockedWeightValue * numLockedWeights)) / (5 - numLockedWeights);
+                woodWeight = (100f - (lockedWeightValue * numLockedWeights)) / (5 - numLockedWeights);
             }
 
             //reset the counts
-            cottonCount = 0;
-            ironCount = 0;
-            meatCount = 0;
-            gemsCount = 0;
-            bambooCount = 0;
+            grainCount = 0;
+            metalCount = 0;
+            livestockCount = 0;
+            stoneCount = 0;
+            woodCount = 0;
             numLockedWeights = 0;
         }
 
