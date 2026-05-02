@@ -87,7 +87,7 @@ public class TileManager : MonoBehaviour
 
         for (int hexIndex = 0; hexIndex < mapInfo.hexCoords.Length; hexIndex++)
         {
-            CreateTileAt(hexIndex, mapInfo.hexCoords[hexIndex].x, mapInfo.hexCoords[hexIndex].y, mapInfo.hexCoords[hexIndex].z);
+            hexTiles.Add(CreateTileAt(hexIndex, mapInfo.hexCoords[hexIndex].x, mapInfo.hexCoords[hexIndex].y, mapInfo.hexCoords[hexIndex].z));
         }
 
         hasInitialised = true;
