@@ -36,8 +36,25 @@ public class HexStuff : MonoBehaviour
 
     [SerializeField] private int number;
 
-    Vector2[] hexCornerPositions = { new Vector2(0, 1), new Vector2(SQUARE_ROOT_3 * 0.5f, 0.5f), new Vector2(SQUARE_ROOT_3 * 0.5f, -0.5f), new Vector2(0, -1), new Vector2(-SQUARE_ROOT_3 * 0.5f, -0.5f), new Vector2(-SQUARE_ROOT_3 * 0.5f, 0.5f) };
-    Vector2[] hexEdgePositions = { new Vector2(0.433f, 0.75f), new Vector2(SQUARE_ROOT_3 * 0.5f, 0), new Vector2(0.433f, -0.75f), new Vector2(-0.433f, -0.75f), new Vector2(-SQUARE_ROOT_3 * 0.5f, 0), new Vector2(-0.433f, 0.75f) };
+    Vector2[] hexCornerRelativePos = {
+        new Vector2(0, 1),
+        new Vector2(SQUARE_ROOT_3 * 0.5f, 0.5f),
+        new Vector2(SQUARE_ROOT_3 * 0.5f, -0.5f),
+        new Vector2(0, -1),
+        new Vector2(-SQUARE_ROOT_3 * 0.5f, -0.5f),
+        new Vector2(-SQUARE_ROOT_3 * 0.5f, 0.5f)
+    };
+    Vector2[] hexEdgeRelativePos = {
+        new Vector2(0.433f, 0.75f),
+        new Vector2(SQUARE_ROOT_3 * 0.5f, 0),
+        new Vector2(0.433f, -0.75f),
+        new Vector2(-0.433f, -0.75f),
+        new Vector2(-SQUARE_ROOT_3 * 0.5f, 0),
+        new Vector2(-0.433f, 0.75f)
+    };
+    Vector2[] hexCornerPositions = new Vector2[6];
+    Vector2[] hexEdgePositions = new Vector2[6];
+
     Building[] hexCorners = new Building[6];
     Building[] hexEdges = new Building[6];
 
@@ -132,6 +149,22 @@ public class HexStuff : MonoBehaviour
             return hexEdges;
         }
     }
+
+    public Vector2[] HexCornerPositions
+    {
+        get
+        {
+            return hexCornerPositions;
+        }
+    }
+
+    public Vector2[] HexCornerRelativePos
+    {
+        get
+        {
+            return hexCornerRelativePos;
+        }
+    }
     #endregion
 
     void Awake()
@@ -145,20 +178,17 @@ public class HexStuff : MonoBehaviour
 
     void Start()
     {
-        for (int i = 0; i < hexCornerPositions.Length; i++)
-            hexCornerPositions[i] = new Vector2(hexCornerPositions[i].x + transform.position.x, hexCornerPositions[i].y + transform.position.y);
+        for (int i = 0; i < hexCornerRelativePos.Length; i++)
+            hexCornerPositions[i] = new Vector2(
+                hexCornerRelativePos[i].x + transform.position.x,
+                hexCornerRelativePos[i].y + transform.position.y
+            );
 
-        //for (int i = 0; i < hexCorners.Length; i++)
-        //    hexCorners[i] = Structure.None;
-
-        for (int i = 0; i < hexEdgePositions.Length; i++)
-            hexEdgePositions[i] = new Vector2(hexEdgePositions[i].x + transform.position.x, hexEdgePositions[i].y + transform.position.y);
-
-        //for (int i = 0; i < hexEdges.Length; i++)
-        //    hexEdges[i] = Structure.None;
-
-        //for (int i = 0; i < hexCornersPreview.Length; i++)
-        //    hexCornersPreview[i] = Structure.None;
+        for (int i = 0; i < hexEdgeRelativePos.Length; i++)
+            hexEdgePositions[i] = new Vector2(
+                hexEdgeRelativePos[i].x + transform.position.x,
+                hexEdgeRelativePos[i].y + transform.position.y
+            );
     }
 
     void Update()

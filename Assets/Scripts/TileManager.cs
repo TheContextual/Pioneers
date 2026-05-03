@@ -4,12 +4,15 @@ using System.Security.Cryptography;
 using Unity.Netcode;
 using UnityEditor;
 using UnityEngine;
+using ListExtensions;
 using static UnityEngine.RuleTile.TilingRuleOutput;
 
 public class TileManager : MonoBehaviour
 {
     [SerializeField] private GameObject tilePrefab;
     [SerializeField] private List<HexStuff> hexTiles = new List<HexStuff>();
+    [SerializeField] private List<Vector2> vertexPositions = new List<Vector2>();
+    [SerializeField] private List<GameObject> vertices = new List<GameObject>();
     [SerializeField] private int mapSize = 3;
     private int numOfTiles;
     [SerializeField] private List<Resource> tileResourceList = new List<Resource>();
@@ -54,8 +57,12 @@ public class TileManager : MonoBehaviour
 
                 //this stops the rhombus shape from happening
                 if (r <= mapSize && r >= -mapSize)
-                {   
-                    hexTiles.Add(CreateTileAt(hexIndex, q, s, r));
+                {
+                    HexStuff tile = CreateTileAt(hexIndex, q, s, r);
+                    hexTiles.Add(tile);
+                    List<Vector2> vPos = CalculateVertexPositions(tile, vertexPositions);
+                    vertexPositions.AddRange(vPos);
+                    vertices.AddRange(CreateVertices(vPos));
                     hexIndex++;
                 }
             }
@@ -69,8 +76,6 @@ public class TileManager : MonoBehaviour
     /// </summary>
     public void CopyCreate(MapInfo mapInfo)
     {
-        Debug.Log("Copy Creating");
-
         if (hasInitialised)
         {
             Debug.Log("Tried to copy create but map is already initialised");
@@ -93,8 +98,6 @@ public class TileManager : MonoBehaviour
         hasInitialised = true;
 
         this.mapInfo = mapInfo;
-
-        //Debug.Log(this.mapInfo.tileResourceList.Length);
     }
 
     /// <summary>
@@ -517,6 +520,60 @@ public class TileManager : MonoBehaviour
         tile.EndPreviewEdgeTileManager += EndEdgePreview;
 
         return tile;
+    }
+
+    /// <summary>
+    /// Calculates vertex positions at the tile corners that don't already exist in the list provided
+    /// </summary>
+    /// <param name="tile">the tile whomst which corner positions will be added as vertices</param>
+    /// <param name="list">the current list, as to not have duplicate entries</param>
+    /// <returns>The vertices that from this hex that aren't already in the list</returns>
+    List<Vector2> CalculateVertexPositions(HexStuff tile, List<Vector2> list)
+    {
+        List<Vector2> newVertices = new List<Vector2>();
+        foreach (Vector2 relPos in tile.HexCornerRelativePos)
+        {
+            // unfortunately, i use the relative and not absolute position stored in HexStuff because this code fires before the tile's own Start() so those values aren't set yet
+            Vector2 position = new Vector2(
+                relPos.x + tile.transform.position.x,
+                relPos.y + tile.transform.position.y
+            );
+            // fyi ContainsValue is an extension created BY ME that compares values not references
+            if (!list.ContainsValue(position))
+                newVertices.Add(position);
+        }
+        return newVertices;
+    }
+
+    int vnum = 0;
+    List<GameObject> CreateVertices(List<Vector2> vertexPos)
+    {
+        List<GameObject> vertices = new List<GameObject>();
+
+        for (int i = 0; i < vertexPos.Count; i++)
+        {
+            CircleCollider2D collider = 
+                Instantiate(
+                    new GameObject(),
+                    new Vector3(
+                        vertexPos[i].x,
+                        vertexPos[i].y,
+                        0f
+                    ),
+                    new Quaternion(),
+                    transform
+                )
+                .AddComponent<CircleCollider2D>();
+            
+            collider.radius = 0.5f;
+            collider.isTrigger = true;
+            collider.gameObject.name = $"Tile Vertex {vnum}";
+            vnum++;
+
+            vertices.Add(collider.gameObject);
+        }
+
+        return vertices;
     }
 
     HexStuff FindHextileByCoords(Vector3Int tileCoords)
@@ -1323,5 +1380,14 @@ public class TileManager : MonoBehaviour
     {
         //Debug.Log("pointA(" + pointA.x + ", " + pointA.y + ") " + "pointB(" + pointB.x + ", " + pointB.y + ") ");
         return Mathf.Sqrt((Mathf.Pow((pointB.x - pointA.x), 2)) + (Mathf.Pow((pointB.y - pointA.y), 2)));
+    }
+
+    private void OnDrawGizmos()
+    {
+        foreach(Vector2 vertex in vertexPositions)
+        {
+            Gizmos.color = new Color(128f, 128f, 128f, 0.25f);
+            Gizmos.DrawSphere(vertex, .5f);
+        }
     }
 }
