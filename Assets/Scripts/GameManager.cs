@@ -87,7 +87,7 @@ public static class ResourceUtils
         if (resource == Resource.Livestock)
             return new Color(81 / 255f, 107 / 255f, 29 / 255f);
         if (resource == Resource.Stone)
-            return new Color(183 / 255f, 183 / 255f, 183 / 255f);
+            return new Color(39 / 255f, 48 / 255f, 47 / 255f);
         if (resource == Resource.Wood)
             return new Color(112 / 255f, 58 / 255f, 31 / 255f);
         if (resource == Resource.None)
