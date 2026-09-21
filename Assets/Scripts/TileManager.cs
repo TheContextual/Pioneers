@@ -1,18 +1,19 @@
+using ListExtensions;
 using System.Collections;
 using System.Collections.Generic;
 using System.Security.Cryptography;
+using Unity.Burst.CompilerServices;
 using Unity.Netcode;
+using Unity.VisualScripting;
 using UnityEditor;
 using UnityEngine;
-using ListExtensions;
-using static UnityEngine.RuleTile.TilingRuleOutput;
 
 public class TileManager : MonoBehaviour
 {
     [SerializeField] private GameObject tilePrefab;
     [SerializeField] private List<HexStuff> hexTiles = new List<HexStuff>();
-    [SerializeField] private List<Vector2> vertexPositions = new List<Vector2>();
-    [SerializeField] private List<GameObject> vertices = new List<GameObject>();
+    [SerializeField] private List<Vector2> placeNodeVertexPositions = new List<Vector2>();
+    [SerializeField] private List<GameObject> placeNodes = new List<GameObject>();
     [SerializeField] private int mapSize = 3;
     private int numOfTiles;
     [SerializeField] private List<Resource> tileResourceList = new List<Resource>();
@@ -26,6 +27,8 @@ public class TileManager : MonoBehaviour
     public float maxY = 0f;
 
     private bool hasInitialised = false;
+
+    private const string PLACE_NODE = "Place Node";
 
     /// <summary>
     /// Creates a new board from scratch
@@ -60,9 +63,16 @@ public class TileManager : MonoBehaviour
                 {
                     HexStuff tile = CreateTileAt(hexIndex, q, s, r);
                     hexTiles.Add(tile);
-                    List<Vector2> vPos = CalculateVertexPositions(tile, vertexPositions);
-                    vertexPositions.AddRange(vPos);
-                    vertices.AddRange(CreateVertices(vPos));
+
+                    List<Vector2> positions = CalculateVertexPositions(tile);
+                    
+                    // fyi AddRangeUnique is a custom function made by ME, check out ListExtensions for more info
+                    List<Vector2> remainder = placeNodeVertexPositions.AddRangeUnique(positions);
+                    
+                    positions.RemoveAllValues(remainder);
+                    List<Vector2> uniquePositions = positions;
+                    placeNodes.AddRange(CreatePlaceNodes(uniquePositions));
+                    
                     hexIndex++;
                 }
             }
@@ -523,57 +533,61 @@ public class TileManager : MonoBehaviour
     }
 
     /// <summary>
-    /// Calculates vertex positions at the tile corners that don't already exist in the list provided
+    /// Calculates vertex positions at the tile corners
     /// </summary>
-    /// <param name="tile">the tile whomst which corner positions will be added as vertices</param>
-    /// <param name="list">the current list, as to not have duplicate entries</param>
+    /// <param name="tile">the tile whomst which corner positions will be added as vector2's</param>
     /// <returns>The vertices that from this hex that aren't already in the list</returns>
-    List<Vector2> CalculateVertexPositions(HexStuff tile, List<Vector2> list)
+    List<Vector2> CalculateVertexPositions(HexStuff tile)
     {
-        List<Vector2> newVertices = new List<Vector2>();
+        List<Vector2> vertexPositions = new List<Vector2>();
         foreach (Vector2 relPos in tile.HexCornerRelativePos)
         {
             // unfortunately, i use the relative and not absolute position stored in HexStuff because this code fires before the tile's own Start() so those values aren't set yet
-            Vector2 position = new Vector2(
+            vertexPositions.Add(new Vector2(
                 relPos.x + tile.transform.position.x,
                 relPos.y + tile.transform.position.y
-            );
-            // fyi ContainsValue is an extension created BY ME that compares values not references
-            if (!list.ContainsValue(position))
-                newVertices.Add(position);
+            ));
         }
-        return newVertices;
+        return vertexPositions;
     }
 
     int vnum = 0;
-    List<GameObject> CreateVertices(List<Vector2> vertexPos)
+    List<GameObject> CreatePlaceNodes(List<Vector2> vertexPos)
     {
-        List<GameObject> vertices = new List<GameObject>();
+        List<GameObject> placeNodes = new List<GameObject>();
 
         for (int i = 0; i < vertexPos.Count; i++)
         {
-            CircleCollider2D collider = 
+            GameObject placeNode = 
+            CreatePlaceNodeVertex(
+                vertexPos[i].x, 
+                vertexPos[i].y
+            );
+            placeNodes.Add(placeNode);
+            vnum++;
+        }
+
+        return placeNodes;
+    }
+
+    GameObject CreatePlaceNodeVertex(float x, float y)
+    {
+        CircleCollider2D collider =
                 Instantiate(
                     new GameObject(),
-                    new Vector3(
-                        vertexPos[i].x,
-                        vertexPos[i].y,
-                        0f
-                    ),
+                    new Vector3(x,y,0f),
                     new Quaternion(),
                     transform
                 )
                 .AddComponent<CircleCollider2D>();
-            
-            collider.radius = 0.5f;
-            collider.isTrigger = true;
-            collider.gameObject.name = $"Tile Vertex {vnum}";
-            vnum++;
 
-            vertices.Add(collider.gameObject);
-        }
+        collider.radius = 0.5f;
+        collider.isTrigger = true;
+        collider.gameObject.name = $"Place Node {vnum}";
+        collider.gameObject.tag = PLACE_NODE;
+        collider.gameObject.AddComponent<SpriteRenderer>(); // <- this will be necessary for displaying our buildings and previews
 
-        return vertices;
+        return collider.gameObject;
     }
 
     HexStuff FindHextileByCoords(Vector3Int tileCoords)
@@ -631,44 +645,78 @@ public class TileManager : MonoBehaviour
         return harvest;
     }
 
-    HexStuff previousHexTile;
-    public void StartHexPreview(HexStuff hexTile, Vector3 mousePos, Buildings building, Color playerColour, ulong ownerID)
+    RaycastHit2D previousHit;
+    public void TryStartHexPreview(RaycastHit2D hit, Buildings building, Color playerColour, ulong ownerID)
     {
-        if (previousHexTile == null)
-            previousHexTile = hexTile;
-
-        //if its not the same hex tile
-        if (hexTile.HexCoordinates.x != previousHexTile.HexCoordinates.x || hexTile.HexCoordinates.y != previousHexTile.HexCoordinates.y || hexTile.HexCoordinates.z != previousHexTile.HexCoordinates.z)
+        if (hit.transform.gameObject.CompareTag(PLACE_NODE))
         {
-            EndAllPreviews();
-            previousHexTile = hexTile;
-        }
+            if (!previousHit)
+                previousHit = hit;
 
-        hexTile.PreviewStructure(mousePos, building, playerColour, ownerID);
-    }
-
-    public void TryStartHexPreview(float distanceThreshold, Vector3 mousePos, Buildings building, Color playerColour, ulong ownerID)
-    {
-        HexStuff closestHex = null;
-        float closestDistance = 10000f;   //some arbitrarily large value for comparison's sake down below
-        for (int i = 0; i < hexTiles.Count; i++)
-        {
-            float currentDistance = DistanceBetweenTwoPoints(hexTiles[i].transform.position, mousePos);
-            if (currentDistance < distanceThreshold)
+            if (hit.transform != previousHit.transform)
             {
-                if (currentDistance < closestDistance)
-                {
-                    closestDistance = currentDistance;
-                    closestHex = hexTiles[i].GetComponent<HexStuff>();
-                }
+                PreviewStructure(hit.transform, building, playerColour, ownerID);
+                ClearPreview(previousHit.transform);
+
+                previousHit = hit;
             }
         }
-
-        //Debug.Log($"closestHex: {(closestHex == null ? "null" : "(" + closestHex.HexCoordinates.x + ", " + closestHex.HexCoordinates.y + ", " + closestHex.HexCoordinates.z + ")")}\npreviousHex: {(previousHexTile == null ? "null" : "(" + previousHexTile.HexCoordinates.x + ", " + previousHexTile.HexCoordinates.y +", " + previousHexTile.HexCoordinates.z + ")")}");
-
-        if (closestHex != null)
-            StartHexPreview(closestHex, mousePos, building, playerColour, ownerID);
+        // OLD CODE:
+        //if (previousHexTile == null)
+        //    previousHexTile = hexTile;
+        //
+        ////if its not the same hex tile
+        //if (hexTile.HexCoordinates.x != previousHexTile.HexCoordinates.x || hexTile.HexCoordinates.y != previousHexTile.HexCoordinates.y || hexTile.HexCoordinates.z != previousHexTile.HexCoordinates.z)
+        //{
+        //    EndAllPreviews();
+        //    previousHexTile = hexTile;
+        //}
+        //
+        //hexTile.PreviewStructure(mousePos, building, playerColour, ownerID);
     }
+
+    private void PreviewStructure(Transform placeNode, Buildings building, Color playerColour, ulong ownerID)
+    {
+        SpriteRenderer renderer;
+        if (placeNode.TryGetComponent<SpriteRenderer>(out renderer))
+        {
+            renderer.sprite = building.image;
+            renderer.color = new Color(playerColour.r, playerColour.g, playerColour.b, 0.5f);
+        }        
+    }
+
+    private void ClearPreview(Transform placeNode)
+    {
+        SpriteRenderer renderer;
+        if (placeNode.TryGetComponent<SpriteRenderer>(out renderer))
+        {
+            renderer.sprite = null;
+            renderer.color = new Color(0f, 0f, 0f, 0f);
+        }
+    }
+
+    //public void TryStartHexPreview(float distanceThreshold, Vector3 mousePos, Buildings building, Color playerColour, ulong ownerID)
+    //{
+    //    HexStuff closestHex = null;
+    //    float closestDistance = 10000f;   //some arbitrarily large value for comparison's sake down below
+    //    for (int i = 0; i < hexTiles.Count; i++)
+    //    {
+    //        float currentDistance = DistanceBetweenTwoPoints(hexTiles[i].transform.position, mousePos);
+    //        if (currentDistance < distanceThreshold)
+    //        {
+    //            if (currentDistance < closestDistance)
+    //            {
+    //                closestDistance = currentDistance;
+    //                closestHex = hexTiles[i].GetComponent<HexStuff>();
+    //            }
+    //        }
+    //    }
+    //
+    //    //Debug.Log($"closestHex: {(closestHex == null ? "null" : "(" + closestHex.HexCoordinates.x + ", " + closestHex.HexCoordinates.y + ", " + closestHex.HexCoordinates.z + ")")}\npreviousHex: {(previousHexTile == null ? "null" : "(" + previousHexTile.HexCoordinates.x + ", " + previousHexTile.HexCoordinates.y +", " + previousHexTile.HexCoordinates.z + ")")}");
+    //
+    //    if (closestHex != null)
+    //        StartHexPreview(closestHex, mousePos, building, playerColour, ownerID);
+    //}
 
     public void TryPlaceStructure(float distanceThreshold, Vector3 mousePos, Buildings building, Color playerColour, ulong ownerID)
     {
@@ -1384,7 +1432,7 @@ public class TileManager : MonoBehaviour
 
     private void OnDrawGizmos()
     {
-        foreach(Vector2 vertex in vertexPositions)
+        foreach(Vector2 vertex in placeNodeVertexPositions)
         {
             Gizmos.color = new Color(128f, 128f, 128f, 0.25f);
             Gizmos.DrawSphere(vertex, .5f);

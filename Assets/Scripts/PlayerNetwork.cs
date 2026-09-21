@@ -520,13 +520,14 @@ public class PlayerNetwork : NetworkBehaviour
         RaycastHit2D hit = Physics2D.Raycast(mousePos, Vector2.zero);
 
         if (hit)
-            tileManagerScript.StartHexPreview(hit.transform.gameObject.GetComponent<HexStuff>(), mousePos, building, playerColour, OwnerClientId);
+            tileManagerScript.TryStartHexPreview(hit, building, playerColour, OwnerClientId);
 
+        // OLD CODE:
         //so this runs if it doesn't hit anything to check if its near the edges we still want to preview
-        else
-        {
-            tileManagerScript.TryStartHexPreview(3f, mousePos, building, playerColour, OwnerClientId);
-        }
+        //else
+        //{
+        //    tileManagerScript.TryStartHexPreview(3f, mousePos, building, playerColour, OwnerClientId);
+        //}
     }
 
     private void DropBuilding()
