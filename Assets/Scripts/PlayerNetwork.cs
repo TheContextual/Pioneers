@@ -490,7 +490,7 @@ public class PlayerNetwork : NetworkBehaviour
         {
             //update position of sprite we are dragging
             buildingImage.transform.position = Input.mousePosition;
-            PreviewBuildingOnHex();
+            PreviewBuilding();
         }
 
         //end drag
@@ -513,19 +513,12 @@ public class PlayerNetwork : NetworkBehaviour
     }
 
 
-    private void PreviewBuildingOnHex()
+    private void PreviewBuilding()
     {
         mousePos = playerCamera.ScreenToWorldPoint(Input.mousePosition);
 
         RaycastHit2D hit = Physics2D.Raycast(mousePos, Vector2.zero);
         tileManagerScript.TryStartBuildingPreview(hit, building, playerColour, OwnerClientId);
-
-        // OLD CODE:
-        //so this runs if it doesn't hit anything to check if its near the edges we still want to preview
-        //else
-        //{
-        //    tileManagerScript.TryStartHexPreview(3f, mousePos, building, playerColour, OwnerClientId);
-        //}
     }
 
     private void DropBuilding()
@@ -534,17 +527,7 @@ public class PlayerNetwork : NetworkBehaviour
         mousePos = playerCamera.ScreenToWorldPoint(Input.mousePosition);
 
         RaycastHit2D hit = Physics2D.Raycast(mousePos, Vector2.zero);
-        if (hit)
-        {
-            hit.transform.gameObject.GetComponent<HexStuff>().PlaceStructure(mousePos, building, OwnerClientId);
-        }
-        else
-        {
-            tileManagerScript.TryPlaceStructure(3f, mousePos, building, playerColour, OwnerClientId);
-        }
-
-
-        tileManagerScript.EndAllPreviews();
+        tileManagerScript.TryPlaceStructure(3f, mousePos, building, playerColour, OwnerClientId);
 
         Destroy(buildingImage.gameObject);
     }

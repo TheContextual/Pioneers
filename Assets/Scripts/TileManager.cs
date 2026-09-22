@@ -623,17 +623,6 @@ public class TileManager : MonoBehaviour
                 transform
             ).AddComponent<PolygonCollider2D>();
 
-        //CircleCollider2D collider =
-        //        Instantiate(
-        //            new GameObject(),
-        //            new Vector3(x,y,0f),
-        //            new Quaternion(),
-        //            transform
-        //        )
-        //        .AddComponent<CircleCollider2D>();
-
-        //collider.radius = 0.5f;
-
         // depends on the position of the vertex along the hex
         float rotation = hexIndex % 2 == 0 ? 180 : 0;
         // center here is 0,0 because we do not want it offset from the center of our polygon collider
@@ -749,19 +738,6 @@ public class TileManager : MonoBehaviour
             ClearPreview(previousHit.transform);
             previousHit = new RaycastHit2D();
         }
-
-        // OLD CODE:
-        //if (previousHexTile == null)
-        //    previousHexTile = hexTile;
-        //
-        ////if its not the same hex tile
-        //if (hexTile.HexCoordinates.x != previousHexTile.HexCoordinates.x || hexTile.HexCoordinates.y != previousHexTile.HexCoordinates.y || hexTile.HexCoordinates.z != previousHexTile.HexCoordinates.z)
-        //{
-        //    EndAllPreviews();
-        //    previousHexTile = hexTile;
-        //}
-        //
-        //hexTile.PreviewStructure(mousePos, building, playerColour, ownerID);
     }
 
     private void PreviewStructure(Transform placeNode, Buildings building, Color playerColour, ulong ownerID)
@@ -783,29 +759,6 @@ public class TileManager : MonoBehaviour
             renderer.color = new Color(0f, 0f, 0f, 0f);
         }
     }
-
-    //public void TryStartHexPreview(float distanceThreshold, Vector3 mousePos, Buildings building, Color playerColour, ulong ownerID)
-    //{
-    //    HexStuff closestHex = null;
-    //    float closestDistance = 10000f;   //some arbitrarily large value for comparison's sake down below
-    //    for (int i = 0; i < hexTiles.Count; i++)
-    //    {
-    //        float currentDistance = DistanceBetweenTwoPoints(hexTiles[i].transform.position, mousePos);
-    //        if (currentDistance < distanceThreshold)
-    //        {
-    //            if (currentDistance < closestDistance)
-    //            {
-    //                closestDistance = currentDistance;
-    //                closestHex = hexTiles[i].GetComponent<HexStuff>();
-    //            }
-    //        }
-    //    }
-    //
-    //    //Debug.Log($"closestHex: {(closestHex == null ? "null" : "(" + closestHex.HexCoordinates.x + ", " + closestHex.HexCoordinates.y + ", " + closestHex.HexCoordinates.z + ")")}\npreviousHex: {(previousHexTile == null ? "null" : "(" + previousHexTile.HexCoordinates.x + ", " + previousHexTile.HexCoordinates.y +", " + previousHexTile.HexCoordinates.z + ")")}");
-    //
-    //    if (closestHex != null)
-    //        StartHexPreview(closestHex, mousePos, building, playerColour, ownerID);
-    //}
 
     public void TryPlaceStructure(float distanceThreshold, Vector3 mousePos, Buildings building, Color playerColour, ulong ownerID)
     {
