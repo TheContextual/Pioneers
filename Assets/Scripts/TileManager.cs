@@ -8,6 +8,7 @@ using Unity.VisualScripting;
 using UnityEditor;
 using UnityEngine;
 using UnityEngine.Assertions;
+using UnityEngine.UIElements;
 
 public class TileManager : MonoBehaviour
 {
@@ -77,10 +78,15 @@ public class TileManager : MonoBehaviour
 
                     // fyi AddRangeUnique is a custom function made by ME, check out ListExtensions for more info
                     placeNodeVertexPositions.AddRangeUnique(hexVertPos, out remainder);
+
+                    // A)
+                    // we need to tell each hex tile which placenodes are its neighbour. Because of this,
+                    // we need to record the IDs of placenodes that already exist
+                    List<int> placeNodeIDs = placeNodeVertexPositions.FindAllIndex(remainder);
                     
                     List<Vector2> uniquePositions = new List<Vector2>(hexVertPos);
 
-                    // just to explain a little bit about what we are doing here:
+                    // B)
                     // Because we are using triangle colliders that either need to be rotated up or down,
                     // we need some way of knowing the hex corner index of each position of our soon-to-be
                     // triangle colliders. This is because across hexes the orientation is consistent,
@@ -95,9 +101,18 @@ public class TileManager : MonoBehaviour
                         if (!remainderIndices.Contains(i))
                             uniqueIndices.Add(i);
 
+                    // A) continued...
+                    // and we need to record the IDs of any new placenodes
+                    List<int> newNodeIDs = new List<int>();
+
                     uniquePositions.RemoveAllValues(remainder);
-                    placeNodes.AddRange(CreatePlaceNodes(uniquePositions, uniqueIndices));
-                    
+                    placeNodes.AddRange(CreatePlaceNodes(uniquePositions, uniqueIndices, out newNodeIDs));
+
+                    // A) final
+                    // and then we can set this on the hex tile itself
+                    placeNodeIDs.AddRange(newNodeIDs);
+                    tile.SetCornerNodeIDs(placeNodeIDs.ToArray());
+
                     hexIndex++;
                 }
             }
@@ -583,8 +598,9 @@ public class TileManager : MonoBehaviour
     }
 
     int vnum = 0;
-    List<GameObject> CreatePlaceNodes(List<Vector2> vertexPositions, List<int> vertexHexIndices)
+    List<GameObject> CreatePlaceNodes(List<Vector2> vertexPositions, List<int> vertexHexIndices, out List<int> newIDs)
     {
+        List<int> ids = new List<int>();
         try
         {
             if (vertexPositions.Count != vertexHexIndices.Count)
@@ -595,63 +611,39 @@ public class TileManager : MonoBehaviour
             for (int i = 0; i < vertexPositions.Count; i++)
             {
                 GameObject placeNode =
-                CreatePlaceNodeVertex(
+                CreatePlaceNode(
                     vertexPositions[i].x,
                     vertexPositions[i].y,
                     vertexHexIndices[i]
                 );
                 placeNodes.Add(placeNode);
+                ids.Add(vnum);
                 vnum++;
             }
-
+            newIDs = ids;
             return placeNodes;
         }
         catch(System.Exception e)
         {
             Debug.LogError(e);
+            newIDs = null;
             return null;
         }
     }
 
-    GameObject CreatePlaceNodeVertex(float x, float y, int hexIndex)
+    GameObject CreatePlaceNode(float x, float y, int hexIndex)
     {
-        PolygonCollider2D collider =
+        PlaceNode placeNode = 
             Instantiate(
                 new GameObject(),
                 new Vector3(x, y, Z_ORDER[10]),
                 new Quaternion(),
                 transform
-            ).AddComponent<PolygonCollider2D>();
+            ).AddComponent<PlaceNode>();
+        placeNode.Constructor(vnum, 1f, hexIndex);
+        // unity's AddComponent can't pass arguments like a constructor
 
-        // depends on the position of the vertex along the hex
-        float rotation = hexIndex % 2 == 0 ? 180 : 0;
-        // center here is 0,0 because we do not want it offset from the center of our polygon collider
-        collider.SetPath(0, TrianglePath(new Vector2(0f, 0f), 1f, rotation * Mathf.Deg2Rad) );
-
-        collider.isTrigger = true;
-        collider.gameObject.name = $"Place Node {vnum}";
-        collider.gameObject.tag = PLACE_NODE;
-        collider.gameObject.AddComponent<SpriteRenderer>(); // <- this will be necessary for displaying our buildings and previews
-
-        return collider.gameObject;
-    }
-
-    Vector2[] TrianglePath(Vector2 center, float radius, float rotation)
-    {
-        Vector2 point1 = new Vector2(
-            center.x - radius * Mathf.Sin(rotation),
-            center.y + radius * Mathf.Cos(rotation)
-        );
-        Vector2 point2 = new Vector2(
-            center.x - radius * Mathf.Sin(rotation + 120 * Mathf.Deg2Rad),
-            center.y + radius * Mathf.Cos(rotation + 120 * Mathf.Deg2Rad)
-        );
-        Vector2 point3 = new Vector2(
-            center.x - radius * Mathf.Sin(rotation + 240 * Mathf.Deg2Rad),
-            center.y + radius * Mathf.Cos(rotation + 240 * Mathf.Deg2Rad)
-        );
-
-        return new Vector2[3] { point1, point2, point3 };
+        return placeNode.gameObject;
     }
 
     HexStuff FindHextileByCoords(Vector3Int tileCoords)
@@ -686,23 +678,24 @@ public class TileManager : MonoBehaviour
             {
                 hexTile.Flash();
 
-                for (int j = 0; j < hexTile.HexCorners.Length; j++)
-                {
-                    //add 1 resource for village
-                    if (hexTile.HexCorners[j].structure == Structure.Village
-                        && hexTile.HexCorners[j].ownerID == player)
-                    {
-                        harvest.Add(hexTile.TileResource);
-                    }
-                    else
-                    //add 2 resources for township
-                    if (hexTile.HexCorners[j].structure == Structure.Township
-                        && hexTile.HexCorners[j].ownerID == player)
-                    {
-                        harvest.Add(hexTile.TileResource);
-                        harvest.Add(hexTile.TileResource);
-                    }
-                }
+                // RENOVATION: NEW BUILDING SYSTEM
+                //for (int j = 0; j < hexTile.HexCorners.Length; j++)
+                //{
+                //    //add 1 resource for village
+                //    if (hexTile.HexCorners[j].structure == Structure.Village
+                //        && hexTile.HexCorners[j].ownerID == player)
+                //    {
+                //        harvest.Add(hexTile.TileResource);
+                //    }
+                //    else
+                //    //add 2 resources for township
+                //    if (hexTile.HexCorners[j].structure == Structure.Township
+                //        && hexTile.HexCorners[j].ownerID == player)
+                //    {
+                //        harvest.Add(hexTile.TileResource);
+                //        harvest.Add(hexTile.TileResource);
+                //    }
+                //}
             }
         }
 
@@ -742,22 +735,16 @@ public class TileManager : MonoBehaviour
 
     private void PreviewStructure(Transform placeNode, Buildings building, Color playerColour, ulong ownerID)
     {
-        SpriteRenderer renderer;
-        if (placeNode.TryGetComponent<SpriteRenderer>(out renderer))
-        {
-            renderer.sprite = building.image;
-            renderer.color = new Color(playerColour.r, playerColour.g, playerColour.b, 0.5f);
-        }        
+        PlaceNode node;
+        if (placeNode.TryGetComponent<PlaceNode>(out node))
+            node.Preview(building, playerColour, ownerID);
     }
 
     private void ClearPreview(Transform placeNode)
     {
-        SpriteRenderer renderer;
-        if (placeNode.TryGetComponent<SpriteRenderer>(out renderer))
-        {
-            renderer.sprite = null;
-            renderer.color = new Color(0f, 0f, 0f, 0f);
-        }
+        PlaceNode node;
+        if (placeNode.TryGetComponent<PlaceNode>(out node))
+            node.ClearPreview();
     }
 
     public void TryPlaceStructure(RaycastHit2D hit, Buildings building, Color playerColour, ulong ownerID)
@@ -776,14 +763,10 @@ public class TileManager : MonoBehaviour
 
     void PlaceStructure(Transform placeNode, Buildings building, Color playerColour, ulong ownerID)
     {
-        SpriteRenderer renderer;
-        if (placeNode.TryGetComponent<SpriteRenderer>(out renderer))
-        {
-            renderer.sprite = building.image;
-            renderer.color = new Color(playerColour.r, playerColour.g, playerColour.b, 1f);
-        }
+        PlaceNode node;
+        if (placeNode.TryGetComponent<PlaceNode>(out node))
+            node.Build(building, playerColour, ownerID);
     }
-
 
     void FindNeighbouringTilesCorner(Vector3Int tileCoords, int cornerIndex, out Vector3Int neighbour1, out int neighbourCorner1, out Vector3Int neighbour2, out int neighbourCorner2)
     {
@@ -1068,87 +1051,91 @@ public class TileManager : MonoBehaviour
 
     bool IsStructureInCorner(Vector3Int tileCoords1, int cornerIndex1, Vector3Int tileCoords2, int cornerIndex2, Vector3Int tileCoords3, int cornerIndex3)
     {
-        HexStuff hexTile1;
-        HexStuff hexTile2;
-        HexStuff hexTile3;
+        // RENOVATION: NEW BUILDING SYSTEM
 
-        //find the hex tile if it exists
-        hexTile1 = FindHextileByCoords(tileCoords1);
-        if (hexTile1 != null)
-        {
-            //check the specified corner has something on it
-            if (hexTile1.HexCorners[cornerIndex1].structure != Structure.None)
-                //in case it does
-                return true;
-        }
-
-        //find the hex tile if it exists
-        hexTile2 = FindHextileByCoords(tileCoords2);
-        if (hexTile2 != null)
-        {
-            //check the specified corner has something on it
-            if (hexTile2.HexCorners[cornerIndex2].structure != Structure.None)
-                //in case it does
-                return true;
-        }
-
-        //find the hex tile if it exists
-        hexTile3 = FindHextileByCoords(tileCoords3);
-        if (hexTile3 != null)
-        {
-            //check the specified corner has something on it
-            if (hexTile3.HexCorners[cornerIndex3].structure != Structure.None)
-                //in case it does
-                return true;
-        }
+        //HexStuff hexTile1;
+        //HexStuff hexTile2;
+        //HexStuff hexTile3;
+        //
+        ////find the hex tile if it exists
+        //hexTile1 = FindHextileByCoords(tileCoords1);
+        //if (hexTile1 != null)
+        //{
+        //    //check the specified corner has something on it
+        //    if (hexTile1.HexCorners[cornerIndex1].structure != Structure.None)
+        //        //in case it does
+        //        return true;
+        //}
+        //
+        ////find the hex tile if it exists
+        //hexTile2 = FindHextileByCoords(tileCoords2);
+        //if (hexTile2 != null)
+        //{
+        //    //check the specified corner has something on it
+        //    if (hexTile2.HexCorners[cornerIndex2].structure != Structure.None)
+        //        //in case it does
+        //        return true;
+        //}
+        //
+        ////find the hex tile if it exists
+        //hexTile3 = FindHextileByCoords(tileCoords3);
+        //if (hexTile3 != null)
+        //{
+        //    //check the specified corner has something on it
+        //    if (hexTile3.HexCorners[cornerIndex3].structure != Structure.None)
+        //        //in case it does
+        //        return true;
+        //}
 
         return false;
     }
 
     public bool CornerConstructionAllowed(Vector3Int tileCoords, int cornerIndex, Buildings building, ulong ownerID)
     {
-        if (cornerIndex < 0 || cornerIndex > 5)
-            return false;
+        // RENOVATION: NEW BUILDING SYSTEM
 
-        HexStuff hexTile = FindHextileByCoords(tileCoords);
-
-        if (building.name == Structure.Village)
-        {
-            //check we aren't trying to place over the top of something
-            if (hexTile.HexCorners[cornerIndex].structure != Structure.None)
-                return false;
-
-            //check first adjacent corner
-            int localAdjCornerIndex1 = Constants.mod((cornerIndex + 1), 6);
-            //if there is something there return false
-            if (hexTile.HexCorners[localAdjCornerIndex1].structure != Structure.None)
-                return false;
-
-            //check second adjacent corner
-            int localAdjCornerIndex2 = Constants.mod((cornerIndex - 1), 6);
-            //if there is something there return false
-            if (hexTile.HexCorners[localAdjCornerIndex2].structure != Structure.None)
-                return false;
-
-            Vector3Int coords1;
-            Vector3Int coords2;
-            Vector3Int coords3;
-            int foreignAdjCornerIndex1;
-            int foreignAdjCornerIndex2;
-            int foreignAdjCornerIndex3;
-
-            FindOppositeCorner(tileCoords, cornerIndex, out coords1, out foreignAdjCornerIndex1, out coords2, out foreignAdjCornerIndex2, out coords3, out foreignAdjCornerIndex3);
-
-            //actually checking the corner with the foreign three hexes
-            if (IsStructureInCorner(coords1, foreignAdjCornerIndex1, coords2, foreignAdjCornerIndex2, coords3, foreignAdjCornerIndex3) == true)
-                return false;
-        }
-        if (building.name == Structure.Township)
-        {
-            if (hexTile.HexCorners[cornerIndex].structure != Structure.Village || hexTile.HexCorners[cornerIndex].ownerID != ownerID)
-                return false;
-        }
-
+        //if (cornerIndex < 0 || cornerIndex > 5)
+        //    return false;
+        //
+        //HexStuff hexTile = FindHextileByCoords(tileCoords);
+        //
+        //if (building.name == Structure.Village)
+        //{
+        //    //check we aren't trying to place over the top of something
+        //    if (hexTile.HexCorners[cornerIndex].structure != Structure.None)
+        //        return false;
+        //
+        //    //check first adjacent corner
+        //    int localAdjCornerIndex1 = Constants.mod((cornerIndex + 1), 6);
+        //    //if there is something there return false
+        //    if (hexTile.HexCorners[localAdjCornerIndex1].structure != Structure.None)
+        //        return false;
+        //
+        //    //check second adjacent corner
+        //    int localAdjCornerIndex2 = Constants.mod((cornerIndex - 1), 6);
+        //    //if there is something there return false
+        //    if (hexTile.HexCorners[localAdjCornerIndex2].structure != Structure.None)
+        //        return false;
+        //
+        //    Vector3Int coords1;
+        //    Vector3Int coords2;
+        //    Vector3Int coords3;
+        //    int foreignAdjCornerIndex1;
+        //    int foreignAdjCornerIndex2;
+        //    int foreignAdjCornerIndex3;
+        //
+        //    FindOppositeCorner(tileCoords, cornerIndex, out coords1, out foreignAdjCornerIndex1, out coords2, out foreignAdjCornerIndex2, out coords3, out foreignAdjCornerIndex3);
+        //
+        //    //actually checking the corner with the foreign three hexes
+        //    if (IsStructureInCorner(coords1, foreignAdjCornerIndex1, coords2, foreignAdjCornerIndex2, coords3, foreignAdjCornerIndex3) == true)
+        //        return false;
+        //}
+        //if (building.name == Structure.Township)
+        //{
+        //    if (hexTile.HexCorners[cornerIndex].structure != Structure.Village || hexTile.HexCorners[cornerIndex].ownerID != ownerID)
+        //        return false;
+        //}
+        
         return true;
     }
 
@@ -1168,17 +1155,17 @@ public class TileManager : MonoBehaviour
         FindNeighbouringTilesCorner(tileCoords, cornerIndex, out neighbour1Coords, out neighbour1CornerIndex, out neighbour2Coords, out neighbour2CornerIndex);
 
         //constructs on all hex tiles
-        hexTileVictim = FindHextileByCoords(tileCoords);
-        if (hexTileVictim != null)
-            hexTileVictim.ConstructOnCorner(cornerIndex, building, playerColour, ownerID);
-
-        hexTile1 = FindHextileByCoords(neighbour1Coords);
-        if (hexTile1 != null)
-            hexTile1.ConstructOnCorner(neighbour1CornerIndex, building, playerColour, ownerID);
-
-        hexTile2 = FindHextileByCoords(neighbour2Coords);
-        if (hexTile2 != null)
-            hexTile2.ConstructOnCorner(neighbour2CornerIndex, building, playerColour, ownerID);
+        //hexTileVictim = FindHextileByCoords(tileCoords);
+        //if (hexTileVictim != null)
+        //    hexTileVictim.ConstructOnCorner(cornerIndex, building, playerColour, ownerID);
+        //
+        //hexTile1 = FindHextileByCoords(neighbour1Coords);
+        //if (hexTile1 != null)
+        //    hexTile1.ConstructOnCorner(neighbour1CornerIndex, building, playerColour, ownerID);
+        //
+        //hexTile2 = FindHextileByCoords(neighbour2Coords);
+        //if (hexTile2 != null)
+        //    hexTile2.ConstructOnCorner(neighbour2CornerIndex, building, playerColour, ownerID);
     }
 
     void TryConstructOnCorner(Vector3Int tileCoords, int cornerIndex, Buildings building, ulong ownerID)
@@ -1190,142 +1177,146 @@ public class TileManager : MonoBehaviour
 
     bool IsStructureInEdge(Vector3Int tileCoords1, int edgeIndex1, Vector3Int tileCoords2, int edgeIndex2)
     {
-        HexStuff hexTile1;
-        HexStuff hexTile2;
+        // RENOVATION: NEW BUILDING SYSTEM
 
-        //find the hex tile if it exists
-        hexTile1 = FindHextileByCoords(tileCoords1);
-        if (hexTile1 != null)
-        {
-            //check the specified corner has something on it
-            if (hexTile1.HexEdges[edgeIndex1].structure != Structure.None)
-                //in case it does
-                return true;
-        }
-
-        //find the hex tile if it exists
-        hexTile2 = FindHextileByCoords(tileCoords2);
-        if (hexTile2 != null)
-        {
-            //check the specified corner has something on it
-            if (hexTile2.HexEdges[edgeIndex2].structure != Structure.None)
-                //in case it does
-                return true;
-        }
+        //HexStuff hexTile1;
+        //HexStuff hexTile2;
+        //
+        ////find the hex tile if it exists
+        //hexTile1 = FindHextileByCoords(tileCoords1);
+        //if (hexTile1 != null)
+        //{
+        //    //check the specified corner has something on it
+        //    if (hexTile1.HexEdges[edgeIndex1].structure != Structure.None)
+        //        //in case it does
+        //        return true;
+        //}
+        //
+        ////find the hex tile if it exists
+        //hexTile2 = FindHextileByCoords(tileCoords2);
+        //if (hexTile2 != null)
+        //{
+        //    //check the specified corner has something on it
+        //    if (hexTile2.HexEdges[edgeIndex2].structure != Structure.None)
+        //        //in case it does
+        //        return true;
+        //}
 
         return false;
     }
 
     public bool EdgeConstructionAllowed(Vector3Int tileCoords, int edgeIndex, Buildings building, ulong ownerID)
     {
-        if (building.name == Structure.Road)
-        {
-            if (edgeIndex < 0 || edgeIndex > 5)
-                return false;
-
-            HexStuff hexTile = FindHextileByCoords(tileCoords);
-
-            //check we aren't trying to place over the top of something
-            if (hexTile.HexEdges[edgeIndex].structure != Structure.None)
-                return false;
-
-            Vector3Int coords1;
-            int adjEdgeIndex;
-
-            FindOppositeEdge(tileCoords, edgeIndex, out coords1, out adjEdgeIndex);
-
-            //actually checking the edge with the foreign hex hexes
-            if (IsStructureInEdge(tileCoords, edgeIndex, coords1, adjEdgeIndex) == true)
-                return false;
-
-            //checking either end of road to see if there is a village or township (in case there is at least one village or township we can place the road) (also has to be owned by player)
-            int localAdjCornerIndex1 = Constants.mod(edgeIndex, 6);
-            if ((hexTile.HexCorners[localAdjCornerIndex1].structure == Structure.Village && hexTile.HexCorners[localAdjCornerIndex1].ownerID == ownerID) || (hexTile.HexCorners[localAdjCornerIndex1].structure == Structure.Township && hexTile.HexCorners[localAdjCornerIndex1].ownerID == ownerID))
-                return true;
-
-            int localAdjCornerIndex2 = Constants.mod((edgeIndex + 1), 6);
-            if ((hexTile.HexCorners[localAdjCornerIndex2].structure == Structure.Village && hexTile.HexCorners[localAdjCornerIndex2].ownerID == ownerID) || (hexTile.HexCorners[localAdjCornerIndex2].structure == Structure.Township && hexTile.HexCorners[localAdjCornerIndex2].ownerID == ownerID))
-                return true;
-
-            //checking if there a road on either end of the one we are trying to place
-
-            //check two local roads
-            int localAdjEdgeIndex1 = Constants.mod((edgeIndex - 1), 6);
-            if (hexTile.HexEdges[localAdjEdgeIndex1].structure == Structure.Road && hexTile.HexEdges[localAdjCornerIndex1].ownerID == ownerID)
-                return true;
-
-            int localAdjEdgeIndex2 = Constants.mod((edgeIndex + 1), 6);
-            if (hexTile.HexEdges[localAdjEdgeIndex2].structure == Structure.Road && hexTile.HexEdges[localAdjCornerIndex1].ownerID == ownerID)
-                return true;
-
-            //check two roads on adjacent hex
-            HexStuff adjHexTile = FindHextileByCoords(coords1);
-
-            if (adjHexTile != null)
-            {
-                int foreignEdgeIndex1 = Constants.mod((edgeIndex - 2), 6);
-                if (adjHexTile.HexEdges[foreignEdgeIndex1].structure == Structure.Road && adjHexTile.HexEdges[foreignEdgeIndex1].ownerID == ownerID)
-                    return true;
-
-                int foreignEdgeIndex2 = Constants.mod((edgeIndex + 2), 6);
-                if (adjHexTile.HexEdges[foreignEdgeIndex2].structure == Structure.Road && adjHexTile.HexEdges[foreignEdgeIndex2].ownerID == ownerID)
-                    return true;
-            }
-
-            HexStuff neighbour1;  //this is always the left neighbour (perspective facing outwards)
-            HexStuff neighbour2;  //this is always the right neighbour (perspective facing outwards)
-
-            //for redundancy around edges, need to also check those same roads on two other hexes
-            if (edgeIndex == 0)
-            {
-                //need to check tiles +s+r & -s+q
-                neighbour1 = FindHextileByCoords(new Vector3Int(hexTile.HexCoordinates.x, hexTile.HexCoordinates.y + 1, hexTile.HexCoordinates.z + 1));
-                neighbour2 = FindHextileByCoords(new Vector3Int(hexTile.HexCoordinates.x + 1, hexTile.HexCoordinates.y - 1, hexTile.HexCoordinates.z));
-            }
-            else if (edgeIndex == 1)
-            {
-                //need to check tiles +r+q & -r-s
-                neighbour1 = FindHextileByCoords(new Vector3Int(hexTile.HexCoordinates.x + 1, hexTile.HexCoordinates.y, hexTile.HexCoordinates.z + 1));
-                neighbour2 = FindHextileByCoords(new Vector3Int(hexTile.HexCoordinates.x, hexTile.HexCoordinates.y - 1, hexTile.HexCoordinates.z - 1));
-            }
-            else if (edgeIndex == 2)
-            {
-                //need to check tiles +q-s & -q-r
-                neighbour1 = FindHextileByCoords(new Vector3Int(hexTile.HexCoordinates.x + 1, hexTile.HexCoordinates.y - 1, hexTile.HexCoordinates.z));
-                neighbour2 = FindHextileByCoords(new Vector3Int(hexTile.HexCoordinates.x - 1, hexTile.HexCoordinates.y, hexTile.HexCoordinates.z - 1));
-            }
-            else if (edgeIndex == 3)
-            {
-                //need to check tiles -s-r & +s-q
-                neighbour1 = FindHextileByCoords(new Vector3Int(hexTile.HexCoordinates.x, hexTile.HexCoordinates.y - 1, hexTile.HexCoordinates.z - 1));
-                neighbour2 = FindHextileByCoords(new Vector3Int(hexTile.HexCoordinates.x - 1, hexTile.HexCoordinates.y + 1, hexTile.HexCoordinates.z));
-            }
-            else if (edgeIndex == 4)
-            {
-                //need to check tiles -r-q & +r+s
-                neighbour1 = FindHextileByCoords(new Vector3Int(hexTile.HexCoordinates.x - 1, hexTile.HexCoordinates.y, hexTile.HexCoordinates.z - 1));
-                neighbour2 = FindHextileByCoords(new Vector3Int(hexTile.HexCoordinates.x, hexTile.HexCoordinates.y + 1, hexTile.HexCoordinates.z + 1));
-            }
-            else if (edgeIndex == 5)
-            {
-                //need to check tiles -q+s & +q+r
-                neighbour1 = FindHextileByCoords(new Vector3Int(hexTile.HexCoordinates.x - 1, hexTile.HexCoordinates.y + 1, hexTile.HexCoordinates.z));
-                neighbour2 = FindHextileByCoords(new Vector3Int(hexTile.HexCoordinates.x + 1, hexTile.HexCoordinates.y, hexTile.HexCoordinates.z + 1));
-            }
-            else
-            {
-                neighbour1 = null;
-                neighbour2 = null;
-            }
-
-            if (neighbour1 != null)
-                if (neighbour1.HexEdges[localAdjEdgeIndex2].structure == Structure.Road && neighbour1.HexEdges[localAdjEdgeIndex2].ownerID == ownerID)
-                    return true;
-
-            if (neighbour2 != null)
-                if (neighbour2.HexEdges[localAdjEdgeIndex1].structure == Structure.Road && neighbour2.HexEdges[localAdjEdgeIndex1].ownerID == ownerID)
-                    return true;
-        }
+        // RENOVATION: NEW BUILDING SYSTEM
+        //if (building.name == Structure.Road)
+        //{
+        //    if (edgeIndex < 0 || edgeIndex > 5)
+        //        return false;
+        //
+        //    HexStuff hexTile = FindHextileByCoords(tileCoords);
+        //
+        //    // RENOVATION: NEW BUILDING SYSTEM
+        //    //check we aren't trying to place over the top of something
+        //    //if (hexTile.HexEdges[edgeIndex].structure != Structure.None)
+        //    //    return false;
+        //
+        //    Vector3Int coords1;
+        //    int adjEdgeIndex;
+        //
+        //    FindOppositeEdge(tileCoords, edgeIndex, out coords1, out adjEdgeIndex);
+        //
+        //    //actually checking the edge with the foreign hex hexes
+        //    if (IsStructureInEdge(tileCoords, edgeIndex, coords1, adjEdgeIndex) == true)
+        //        return false;
+        //
+        //    //checking either end of road to see if there is a village or township (in case there is at least one village or township we can place the road) (also has to be owned by player)
+        //    int localAdjCornerIndex1 = Constants.mod(edgeIndex, 6);
+        //    if ((hexTile.HexCorners[localAdjCornerIndex1].structure == Structure.Village && hexTile.HexCorners[localAdjCornerIndex1].ownerID == ownerID) || (hexTile.HexCorners[localAdjCornerIndex1].structure == Structure.Township && hexTile.HexCorners[localAdjCornerIndex1].ownerID == ownerID))
+        //        return true;
+        //
+        //    int localAdjCornerIndex2 = Constants.mod((edgeIndex + 1), 6);
+        //    if ((hexTile.HexCorners[localAdjCornerIndex2].structure == Structure.Village && hexTile.HexCorners[localAdjCornerIndex2].ownerID == ownerID) || (hexTile.HexCorners[localAdjCornerIndex2].structure == Structure.Township && hexTile.HexCorners[localAdjCornerIndex2].ownerID == ownerID))
+        //        return true;
+        //
+        //    //checking if there a road on either end of the one we are trying to place
+        //
+        //    //check two local roads
+        //    int localAdjEdgeIndex1 = Constants.mod((edgeIndex - 1), 6);
+        //    if (hexTile.HexEdges[localAdjEdgeIndex1].structure == Structure.Road && hexTile.HexEdges[localAdjCornerIndex1].ownerID == ownerID)
+        //        return true;
+        //
+        //    int localAdjEdgeIndex2 = Constants.mod((edgeIndex + 1), 6);
+        //    if (hexTile.HexEdges[localAdjEdgeIndex2].structure == Structure.Road && hexTile.HexEdges[localAdjCornerIndex1].ownerID == ownerID)
+        //        return true;
+        //
+        //    //check two roads on adjacent hex
+        //    HexStuff adjHexTile = FindHextileByCoords(coords1);
+        //
+        //    if (adjHexTile != null)
+        //    {
+        //        int foreignEdgeIndex1 = Constants.mod((edgeIndex - 2), 6);
+        //        if (adjHexTile.HexEdges[foreignEdgeIndex1].structure == Structure.Road && adjHexTile.HexEdges[foreignEdgeIndex1].ownerID == ownerID)
+        //            return true;
+        //
+        //        int foreignEdgeIndex2 = Constants.mod((edgeIndex + 2), 6);
+        //        if (adjHexTile.HexEdges[foreignEdgeIndex2].structure == Structure.Road && adjHexTile.HexEdges[foreignEdgeIndex2].ownerID == ownerID)
+        //            return true;
+        //    }
+        //
+        //    HexStuff neighbour1;  //this is always the left neighbour (perspective facing outwards)
+        //    HexStuff neighbour2;  //this is always the right neighbour (perspective facing outwards)
+        //
+        //    //for redundancy around edges, need to also check those same roads on two other hexes
+        //    if (edgeIndex == 0)
+        //    {
+        //        //need to check tiles +s+r & -s+q
+        //        neighbour1 = FindHextileByCoords(new Vector3Int(hexTile.HexCoordinates.x, hexTile.HexCoordinates.y + 1, hexTile.HexCoordinates.z + 1));
+        //        neighbour2 = FindHextileByCoords(new Vector3Int(hexTile.HexCoordinates.x + 1, hexTile.HexCoordinates.y - 1, hexTile.HexCoordinates.z));
+        //    }
+        //    else if (edgeIndex == 1)
+        //    {
+        //        //need to check tiles +r+q & -r-s
+        //        neighbour1 = FindHextileByCoords(new Vector3Int(hexTile.HexCoordinates.x + 1, hexTile.HexCoordinates.y, hexTile.HexCoordinates.z + 1));
+        //        neighbour2 = FindHextileByCoords(new Vector3Int(hexTile.HexCoordinates.x, hexTile.HexCoordinates.y - 1, hexTile.HexCoordinates.z - 1));
+        //    }
+        //    else if (edgeIndex == 2)
+        //    {
+        //        //need to check tiles +q-s & -q-r
+        //        neighbour1 = FindHextileByCoords(new Vector3Int(hexTile.HexCoordinates.x + 1, hexTile.HexCoordinates.y - 1, hexTile.HexCoordinates.z));
+        //        neighbour2 = FindHextileByCoords(new Vector3Int(hexTile.HexCoordinates.x - 1, hexTile.HexCoordinates.y, hexTile.HexCoordinates.z - 1));
+        //    }
+        //    else if (edgeIndex == 3)
+        //    {
+        //        //need to check tiles -s-r & +s-q
+        //        neighbour1 = FindHextileByCoords(new Vector3Int(hexTile.HexCoordinates.x, hexTile.HexCoordinates.y - 1, hexTile.HexCoordinates.z - 1));
+        //        neighbour2 = FindHextileByCoords(new Vector3Int(hexTile.HexCoordinates.x - 1, hexTile.HexCoordinates.y + 1, hexTile.HexCoordinates.z));
+        //    }
+        //    else if (edgeIndex == 4)
+        //    {
+        //        //need to check tiles -r-q & +r+s
+        //        neighbour1 = FindHextileByCoords(new Vector3Int(hexTile.HexCoordinates.x - 1, hexTile.HexCoordinates.y, hexTile.HexCoordinates.z - 1));
+        //        neighbour2 = FindHextileByCoords(new Vector3Int(hexTile.HexCoordinates.x, hexTile.HexCoordinates.y + 1, hexTile.HexCoordinates.z + 1));
+        //    }
+        //    else if (edgeIndex == 5)
+        //    {
+        //        //need to check tiles -q+s & +q+r
+        //        neighbour1 = FindHextileByCoords(new Vector3Int(hexTile.HexCoordinates.x - 1, hexTile.HexCoordinates.y + 1, hexTile.HexCoordinates.z));
+        //        neighbour2 = FindHextileByCoords(new Vector3Int(hexTile.HexCoordinates.x + 1, hexTile.HexCoordinates.y, hexTile.HexCoordinates.z + 1));
+        //    }
+        //    else
+        //    {
+        //        neighbour1 = null;
+        //        neighbour2 = null;
+        //    }
+        //
+        //    if (neighbour1 != null)
+        //        if (neighbour1.HexEdges[localAdjEdgeIndex2].structure == Structure.Road && neighbour1.HexEdges[localAdjEdgeIndex2].ownerID == ownerID)
+        //            return true;
+        //
+        //    if (neighbour2 != null)
+        //        if (neighbour2.HexEdges[localAdjEdgeIndex1].structure == Structure.Road && neighbour2.HexEdges[localAdjEdgeIndex1].ownerID == ownerID)
+        //            return true;
+        //}
 
         return false;
     }
@@ -1341,13 +1332,13 @@ public class TileManager : MonoBehaviour
         FindNeighbouringTilesEdge(tileCoords, edgeIndex, out neighbourCoords, out neighbourEdgeIndex);
 
         //constructs on all hex tiles
-        hexTileVictim = FindHextileByCoords(tileCoords);
-        if (hexTileVictim != null)
-            hexTileVictim.ConstructOnEdge(edgeIndex, playerColour, building, ownerID);
-
-        hexTileNeighbour = FindHextileByCoords(neighbourCoords);
-        if (hexTileNeighbour != null)
-            hexTileNeighbour.ConstructOnEdge(neighbourEdgeIndex, playerColour, building, ownerID);
+        //hexTileVictim = FindHextileByCoords(tileCoords);
+        //if (hexTileVictim != null)
+        //    hexTileVictim.ConstructOnEdge(edgeIndex, playerColour, building, ownerID);
+        //
+        //hexTileNeighbour = FindHextileByCoords(neighbourCoords);
+        //if (hexTileNeighbour != null)
+        //    hexTileNeighbour.ConstructOnEdge(neighbourEdgeIndex, playerColour, building, ownerID);
     }
 
     void TryConstructOnEdge(Vector3Int tileCoords, int edgeIndex, Buildings building, ulong ownerID)
@@ -1375,17 +1366,17 @@ public class TileManager : MonoBehaviour
         FindNeighbouringTilesCorner(tileCoords, cornerIndex, out neighbour1coords, out neighbour1CornerIndex, out neighbour2coords, out neighbour2CornerIndex);
 
         //shows preview on all hex tiles
-        hexTileVictim = FindHextileByCoords(tileCoords);
-        if (hexTileVictim != null)
-            hexTileVictim.VisualPreviewOnCorner(cornerIndex, building, playerColour);
-
-        hexTile1 = FindHextileByCoords(neighbour1coords);
-        if (hexTile1 != null)
-            hexTile1.VisualPreviewOnCorner(neighbour1CornerIndex, building, playerColour);
-
-        hexTile2 = FindHextileByCoords(neighbour2coords);
-        if (hexTile2 != null)
-            hexTile2.VisualPreviewOnCorner(neighbour2CornerIndex, building, playerColour);
+        //hexTileVictim = FindHextileByCoords(tileCoords);
+        //if (hexTileVictim != null)
+        //    hexTileVictim.VisualPreviewOnCorner(cornerIndex, building, playerColour);
+        //
+        //hexTile1 = FindHextileByCoords(neighbour1coords);
+        //if (hexTile1 != null)
+        //    hexTile1.VisualPreviewOnCorner(neighbour1CornerIndex, building, playerColour);
+        //
+        //hexTile2 = FindHextileByCoords(neighbour2coords);
+        //if (hexTile2 != null)
+        //    hexTile2.VisualPreviewOnCorner(neighbour2CornerIndex, building, playerColour);
     }
 
     void EndCornerPreview(Vector3Int tileCoords, int cornerIndex)
@@ -1404,16 +1395,16 @@ public class TileManager : MonoBehaviour
         //ends preview on all requested hex tiles
         hexTileVictim = FindHextileByCoords(tileCoords);
         //Debug.Log("Ending corner preview for a tile containing " + hexTileVictim.TileResource + " at (" + tileCoords.x + ", " + tileCoords.y + ", " + tileCoords.z + ")");
-        if (hexTileVictim != null)
-            hexTileVictim.EndCornerPreview(cornerIndex);
-
-        hexTile1 = FindHextileByCoords(neighbour1coords);
-        if (hexTile1 != null)
-            hexTile1.EndCornerPreview(neighbour1CornerIndex);
-
-        hexTile2 = FindHextileByCoords(neighbour2coords);
-        if (hexTile2 != null)
-            hexTile2.EndCornerPreview(neighbour2CornerIndex);
+        //if (hexTileVictim != null)
+        //    hexTileVictim.EndCornerPreview(cornerIndex);
+        //
+        //hexTile1 = FindHextileByCoords(neighbour1coords);
+        //if (hexTile1 != null)
+        //    hexTile1.EndCornerPreview(neighbour1CornerIndex);
+        //
+        //hexTile2 = FindHextileByCoords(neighbour2coords);
+        //if (hexTile2 != null)
+        //    hexTile2.EndCornerPreview(neighbour2CornerIndex);
     }
 
     void StartEdgePreview(Vector3Int tileCoords, int edgeIndex, Buildings building, Color playerColour, ulong ownerID)
@@ -1431,13 +1422,13 @@ public class TileManager : MonoBehaviour
         FindNeighbouringTilesEdge(tileCoords, edgeIndex, out neighbourCoords, out neighbourEdgeIndex);
 
         //shows preview on all hex tiles
-        hexTileVictim = FindHextileByCoords(tileCoords);
-        if (hexTileVictim != null)
-            hexTileVictim.VisualPreviewOnEdge(edgeIndex, building, playerColour);
-
-        hexTile1 = FindHextileByCoords(neighbourCoords);
-        if (hexTile1 != null)
-            hexTile1.VisualPreviewOnEdge(neighbourEdgeIndex, building, playerColour);
+        //hexTileVictim = FindHextileByCoords(tileCoords);
+        //if (hexTileVictim != null)
+        //    hexTileVictim.VisualPreviewOnEdge(edgeIndex, building, playerColour);
+        //
+        //hexTile1 = FindHextileByCoords(neighbourCoords);
+        //if (hexTile1 != null)
+        //    hexTile1.VisualPreviewOnEdge(neighbourEdgeIndex, building, playerColour);
     }
 
     void EndEdgePreview(Vector3Int tileCoords, int edgeIndex)
@@ -1451,19 +1442,13 @@ public class TileManager : MonoBehaviour
         FindNeighbouringTilesEdge(tileCoords, edgeIndex, out neighbourCoords, out neighbourEdgeIndex);
 
         //ends preview on all requested hex tiles
-        hexTileVictim = FindHextileByCoords(tileCoords);
-        if (hexTileVictim != null)
-            hexTileVictim.EndEdgePreview(edgeIndex);
-
-        hexTile1 = FindHextileByCoords(neighbourCoords);
-        if (hexTile1 != null)
-            hexTile1.EndEdgePreview(neighbourEdgeIndex);
-    }
-
-    float DistanceBetweenTwoPoints(Vector2 pointA, Vector2 pointB)
-    {
-        //Debug.Log("pointA(" + pointA.x + ", " + pointA.y + ") " + "pointB(" + pointB.x + ", " + pointB.y + ") ");
-        return Mathf.Sqrt((Mathf.Pow((pointB.x - pointA.x), 2)) + (Mathf.Pow((pointB.y - pointA.y), 2)));
+        //hexTileVictim = FindHextileByCoords(tileCoords);
+        //if (hexTileVictim != null)
+        //    hexTileVictim.EndEdgePreview(edgeIndex);
+        //
+        //hexTile1 = FindHextileByCoords(neighbourCoords);
+        //if (hexTile1 != null)
+        //    hexTile1.EndEdgePreview(neighbourEdgeIndex);
     }
 
     private void OnDrawGizmos()

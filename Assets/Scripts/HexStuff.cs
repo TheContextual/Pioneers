@@ -55,19 +55,8 @@ public class HexStuff : MonoBehaviour
     Vector2[] hexCornerPositions = new Vector2[6];
     Vector2[] hexEdgePositions = new Vector2[6];
 
-    Building[] hexCorners = new Building[6];
-    Building[] hexEdges = new Building[6];
-
-    [SerializeField] Structure[] hexCornersPreview = new Structure[6];
-    [SerializeField] Structure[] hexEdgesPreview = new Structure[6];
-
-    [SerializeField] private GameObject previewCircleList;
-    [SerializeField] private GameObject previewLineList;
-    [SerializeField] private GameObject previewTriangleList;
-
-    [SerializeField] private GameObject circleList;
-    [SerializeField] private GameObject lineList;
-    [SerializeField] private GameObject triangleList;
+    bool cornerNodesSet = false;
+    [SerializeField] int[] cornerNodes = new int[6];
 
     public delegate void callbackType1(bool success);
     public delegate void callbackType2(bool structurePresent, int cornerIndex);
@@ -134,22 +123,6 @@ public class HexStuff : MonoBehaviour
         }
     }
 
-    public Building[] HexCorners
-    {
-        get
-        {
-            return hexCorners;
-        }
-    }
-
-    public Building[] HexEdges
-    {
-        get
-        {
-            return hexEdges;
-        }
-    }
-
     public Vector2[] HexCornerPositions
     {
         get
@@ -163,6 +136,14 @@ public class HexStuff : MonoBehaviour
         get
         {
             return hexCornerRelativePos;
+        }
+    }
+
+    public int[] CornerNodes
+    {
+        get
+        {
+            return cornerNodes;
         }
     }
     #endregion
@@ -196,36 +177,31 @@ public class HexStuff : MonoBehaviour
 
     }
 
-    /* positions of 6 corners of the hexagon:
-     * corner 0: (0, 1)
-     * corner 1: (sqrt(3), 0.5)
-     * corner 2: (sqrt(3), -0.5)
-     * corner 3: (0, -1)
-     * corner 4: (-sqrt(3), -0.5)
-     * corner 5: (-sqrt(3), 0.5) 
-     */
-
-
-    public void PreviewStructure(Vector3 mousePos, Buildings building, Color playerColour, ulong ownerID)
-    {
-        if (building.type == Buildings.BuildingType.Corner)
-            PreviewCornerStructure(mousePos, building, playerColour, ownerID);
-        else if (building.type == Buildings.BuildingType.Edge)
-            PreviewEdgeStructure(mousePos, building, playerColour, ownerID);
-    }
-
-    public void PlaceStructure(Vector3 mousePos, Buildings building, ulong ownerID)
-    {
-        if (building.type == Buildings.BuildingType.Corner)
-            PlaceCornerStructure(mousePos, building, ownerID);
-        else if (building.type == Buildings.BuildingType.Edge)
-            PlaceEdgeStructure(mousePos, building, ownerID);
-    }
-
-
     public void SetVisualHexCoords()
     {
         hexCoordsText.text = hexCoordinates.ToString();
+    }
+
+    /// <summary>
+    /// Make sure ids is exactly length 6 or else this will fail<br></br><br></br>
+    /// <b>WARNING: THIS METHOD CAN ONLY BE CALLED ONCE, AFTERWARDS IT WILL HAVE NO EFFECT</b>
+    /// </summary>
+    public void SetCornerNodeIDs(int[] ids)
+    {
+        if (!cornerNodesSet)
+        {
+            if (ids.Length == 6)
+            {
+                // this is a deep copy, we don't want to hold a reference to an external array
+                for (int i = 0; i < 6; i++)
+                {
+                    cornerNodes[i] = ids[i];
+                }
+            }
+            else
+                throw new Exception($"Array {nameof(ids)} does not have length of 6!"); // this is to stop a silent failure
+        }
+        cornerNodesSet = true;
     }
 
     public void Flash()
@@ -233,279 +209,9 @@ public class HexStuff : MonoBehaviour
         animator.SetTrigger("Flash");
     }
 
-    //......................
-    //CORNER PLACEMENT STUFF
-    //......................
-
-
-
-    private void PlaceCornerStructure(Vector3 mousePos, Buildings building, ulong ownerID)
-    {
-        int closestCorner = WorkOutClosestCorner(mousePos);
-        //the checking and construction gets passed to the tile manager and eventually the server.
-        //remember kids: never trust the client :)
-        if (TryConstructOnCornerTileManager != null)                       //so uhhhhh yeah we gonna check if this is assigned, no need to cause unnecessary null reference exceptions
-            TryConstructOnCornerTileManager(hexCoordinates, closestCorner, building, ownerID);
-    }
-
-    public void ConstructOnCorner(int cornerIndex, Buildings building, Color playerColour, ulong ownerID)
-    {
-        hexCorners[cornerIndex] = new Building(building.name, ownerID);
-        UpdateCornerVisuals(cornerIndex, playerColour);
-    }
-
-    int closestCornerForPreview = -1;
-    private void PreviewCornerStructure(Vector3 mousePos, Buildings building, Color playerColour, ulong ownerID)
-    {
-        //check if the corner has changed
-        if (closestCornerForPreview != WorkOutClosestCorner(mousePos))
-        {
-            //we need to update the last corner by ending the preview there before starting one somewhere new
-            //this helps ensure no 'trail' is left behind by the preview system
-            if (closestCornerForPreview < 6 && closestCornerForPreview >= 0)
-                if (EndPreviewCornerTileManager != null)
-                    EndPreviewCornerTileManager(hexCoordinates, closestCornerForPreview);
-
-            closestCornerForPreview = WorkOutClosestCorner(mousePos);
-
-            //then start a preview at the new corner
-            if (StartPreviewCornerTileManager != null)
-                StartPreviewCornerTileManager(hexCoordinates, closestCornerForPreview, building, playerColour, ownerID);
-            //we passing the responsibility of showing the preview to the tile manager
-        }
-
-        //one thing to note is that we don't need to run any rpc's since the preview happens PURELY on the client side
-    }
-
-    public void VisualPreviewOnCorner(int cornerIndex, Buildings building, Color playerColour)
-    {
-        //we check if it is in the right range here because
-        //this can be called with a -1 index such as to just refresh the visuals
-        //without needing to make a new preview on a new corner
-        if (cornerIndex < 6 && cornerIndex >= 0)
-        {
-            if (building != null)
-                hexCornersPreview[cornerIndex] = building.name;
-            else
-                hexCornersPreview[cornerIndex] = Structure.None;
-
-            //Debug.Log("Visual Preview on hex (" + hexCoordinates.x + ", " + hexCoordinates.y + ", " + hexCoordinates.z + ") Adding corner " + cornerIndex);
-        }
-
-        //loop through 6 corners and update their previews
-        for (int i = 0; i < 6; i++)
-        {
-            if (hexCornersPreview[i] == Structure.None)
-            {
-                previewCircleList.transform.GetChild(i).gameObject.SetActive(false);
-                previewTriangleList.transform.GetChild(i).gameObject.SetActive(false);
-            }
-            if (hexCornersPreview[i] == Structure.Village)
-            {
-                //yes this is not affecting the preview list but the actual one. This IS intentional because you have to kill the image of the thing behind it to see the preview
-                triangleList.transform.GetChild(i).gameObject.SetActive(false);
-                GameObject circle = previewCircleList.transform.GetChild(i).gameObject;
-                circle.SetActive(true);
-                circle.GetComponent<SpriteRenderer>().color = new Color(playerColour.r, playerColour.g, playerColour.b, 0.5f);
-            }
-            if (hexCornersPreview[i] == Structure.Township)
-            {
-                //yes this is not affecting the preview list but the actual one. This IS intentional because you have to kill the image of the thing behind it to see the preview
-                circleList.transform.GetChild(i).gameObject.SetActive(false);
-                GameObject triangle = previewTriangleList.transform.GetChild(i).gameObject;
-                triangle.SetActive(true);
-                triangle.GetComponent<SpriteRenderer>().color = new Color(playerColour.r, playerColour.g, playerColour.b, 0.5f);
-            }
-        }
-    }
-
-    public void EndCornerPreview(int cornerIndex)
-    {
-        if (hexCornersPreview[cornerIndex] == Structure.Township)
-        {
-            if (hexCorners[cornerIndex].structure == Structure.Village)
-            {
-                //re enable the visual for the village
-                circleList.transform.GetChild(cornerIndex).gameObject.SetActive(true);
-            }
-        }
-        hexCornersPreview[cornerIndex] = Structure.None;
-        VisualPreviewOnCorner(-1, null, new Color());
-    }
-
-    void UpdateCornerVisuals(int cornerIndex, Color playerColour)
-    {
-        if (hexCorners[cornerIndex].structure == Structure.None)
-        {
-            circleList.transform.GetChild(cornerIndex).gameObject.SetActive(false);
-            triangleList.transform.GetChild(cornerIndex).gameObject.SetActive(false);
-        }
-        if (hexCorners[cornerIndex].structure == Structure.Village)
-        {
-            triangleList.transform.GetChild(cornerIndex).gameObject.SetActive(false);
-            GameObject circle = circleList.transform.GetChild(cornerIndex).gameObject;
-            circle.SetActive(true);
-            circle.GetComponent<SpriteRenderer>().color = playerColour;
-        }
-        if (hexCorners[cornerIndex].structure == Structure.Township)
-        {
-            circleList.transform.GetChild(cornerIndex).gameObject.SetActive(false);
-            GameObject triangle = triangleList.transform.GetChild(cornerIndex).gameObject;
-            triangle.SetActive(true);
-            triangle.GetComponent<SpriteRenderer>().color = playerColour;
-        }
-    }
-
-    public int WorkOutClosestCorner(Vector3 mousePos)
-    {
-        int closestCorner = -1;
-        float shortestDistance = 10000000f;
-        float distance;
-        //loop through the 6 corners of a hexagon
-        for (int i = 0; i < hexCornerPositions.Length; i++)
-        {
-            distance = DistanceBetweenTwoPoints(hexCornerPositions[i], mousePos);
-            if (distance < shortestDistance)
-            {
-                shortestDistance = distance;
-                closestCorner = i;
-            }
-        }
-
-        return closestCorner;
-    }
-
-
-
-    //____________________
-    //EDGE PLACEMENT STUFF
-    //____________________
-
-
-
-    private void PlaceEdgeStructure(Vector3 mousePos, Buildings building, ulong ownerID)
-    {
-        int closestEdge = WorkOutClosestEdge(mousePos);
-        //Debug.Log("Closeset Edge: " + closestEdge);
-        //the checking and construction gets passed to the tile manager and eventually the server.
-        //remember kids: never trust the client :)
-        if (TryConstructOnCornerTileManager != null)                       //so uhhhhh yeah we gonna check if this is assigned, no need to cause unnecessary null reference exceptions
-            TryConstructOnEdgeTileManager(hexCoordinates, closestEdge, building, ownerID);
-    }
-
-    public void ConstructOnEdge(int edgeIndex, Color playerColour, Buildings building, ulong ownerID)
-    {
-        hexEdges[edgeIndex] = new Building(building.name, ownerID);
-        UpdateEdgeVisuals(edgeIndex, playerColour);
-    }
-
-    int closestEdgeForPreview = -1;
-    private void PreviewEdgeStructure(Vector3 mousePos, Buildings building, Color playerColour, ulong ownerID)
-    {
-        //check if the corner has changed
-        if (closestEdgeForPreview != WorkOutClosestEdge(mousePos))
-        {
-            //we need to update the last corner by ending the preview there before starting one somewhere new
-            //this helps ensure no 'trail' is left behind by the preview system
-            if (EndPreviewEdgeTileManager != null)
-                if (closestEdgeForPreview < 6 && closestEdgeForPreview >= 0)
-                    EndPreviewEdgeTileManager(hexCoordinates, closestEdgeForPreview);
-
-            closestEdgeForPreview = WorkOutClosestEdge(mousePos);
-
-            //then start a preview at the new corner
-            if (StartPreviewEdgeTileManager != null)
-                StartPreviewEdgeTileManager(hexCoordinates, closestEdgeForPreview, building, playerColour, ownerID);
-            //we passing the responsibility of showing the preview to the tile manager
-        }
-        //bottom text
-    }
-
-    public void VisualPreviewOnEdge(int edgeIndex, Buildings building, Color playerColour)
-    {
-        //we check if it is in the right range here because
-        //this can be called with a -1 index such as to just refresh the visuals
-        //without needing to make a new preview on a new corner
-        if (edgeIndex < 6 && edgeIndex >= 0)
-        {
-            if (building != null)
-                hexEdgesPreview[edgeIndex] = building.name;
-            else
-                hexEdgesPreview[edgeIndex] = Structure.None;
-        }
-
-        //loop through 6 edges and update their previews
-        for (int i = 0; i < 6; i++)
-        {
-            if (hexEdgesPreview[i] == Structure.None)
-                previewLineList.transform.GetChild(i).gameObject.SetActive(false);
-            else if (hexEdgesPreview[i] == Structure.Road)
-            {
-                GameObject line = previewLineList.transform.GetChild(i).gameObject;
-                line.SetActive(true);
-                line.GetComponent<SpriteRenderer>().color = new Color(playerColour.r, playerColour.g, playerColour.b, 0.5f);
-            }
-        }
-    }
-
-    public void EndEdgePreview(int edgeIndex)
-    {
-        hexEdgesPreview[edgeIndex] = Structure.None;
-        VisualPreviewOnEdge(-1, null, new Color());
-    }
-
-    void UpdateEdgeVisuals(int edgeIndex, Color playerColour)
-    {
-        if (hexEdges[edgeIndex].structure == Structure.None)
-            lineList.transform.GetChild(edgeIndex).gameObject.SetActive(false);
-        else if (hexEdges[edgeIndex].structure == Structure.Road)
-        {
-            GameObject line = lineList.transform.GetChild(edgeIndex).gameObject;
-            line.SetActive(true);
-            line.GetComponent<SpriteRenderer>().color = playerColour;
-        }
-    }
-
-    public int WorkOutClosestEdge(Vector3 mousePos)
-    {
-        int closestEdge = -1;
-        float shortestDistance = 10000000f;
-        float distance;
-        //loop through the 6 edges of a hexagon
-        for (int i = 0; i < hexEdgePositions.Length; i++)
-        {
-            distance = DistanceBetweenTwoPoints(hexEdgePositions[i], mousePos);
-            if (distance < shortestDistance)
-            {
-                shortestDistance = distance;
-                closestEdge = i;
-            }
-        }
-
-        return closestEdge;
-    }
-
-
-    public void EndPreview()
-    {
-        for (int i = 0; i < 6; i++)
-        {
-            EndEdgePreview(i);
-            EndCornerPreview(i);
-        }
-    }
-
-
     //==================================
     //METHODS FOR MISCALLANEOUS PURPOSES
     //==================================
-
-    float DistanceBetweenTwoPoints(Vector2 pointA, Vector2 pointB)
-    {
-        //Debug.Log("pointA(" + pointA.x + ", " + pointA.y + ") " + "pointB(" + pointB.x + ", " + pointB.y + ") ");
-        return Mathf.Sqrt((Mathf.Pow((pointB.x - pointA.x), 2)) + (Mathf.Pow((pointB.y - pointA.y), 2)));
-    }
-
 
     void OnTileSizeUpdated()
     {
