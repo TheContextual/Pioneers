@@ -7,6 +7,7 @@ using Unity.Netcode;
 using Unity.VisualScripting;
 using UnityEditor;
 using UnityEngine;
+using UnityEngine.Assertions;
 
 public class TileManager : MonoBehaviour
 {
@@ -28,7 +29,13 @@ public class TileManager : MonoBehaviour
 
     private bool hasInitialised = false;
 
-    private const string PLACE_NODE = "Place Node";
+    // this is dependent on Unity's tag system
+    // DO NOT CHANGE UNLESS YOU KNOW WHAT YOU ARE DOING
+    public const string PLACE_NODE = "Place Node";
+
+    // this is used to structure our 2D elements vertically, for raycasting purposes
+    // further along the array is further from the camera or "below" the ones above
+    private readonly int[] Z_ORDER = new int[20] { 0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18,19 };
 
     /// <summary>
     /// Creates a new board from scratch
@@ -64,14 +71,32 @@ public class TileManager : MonoBehaviour
                     HexStuff tile = CreateTileAt(hexIndex, q, s, r);
                     hexTiles.Add(tile);
 
-                    List<Vector2> positions = CalculateVertexPositions(tile);
-                    
+                    Vector2[] hexVertPos = CalculateVertexPositions(tile);
+
+                    List<Vector2> remainder;
+
                     // fyi AddRangeUnique is a custom function made by ME, check out ListExtensions for more info
-                    List<Vector2> remainder = placeNodeVertexPositions.AddRangeUnique(positions);
+                    placeNodeVertexPositions.AddRangeUnique(hexVertPos, out remainder);
                     
-                    positions.RemoveAllValues(remainder);
-                    List<Vector2> uniquePositions = positions;
-                    placeNodes.AddRange(CreatePlaceNodes(uniquePositions));
+                    List<Vector2> uniquePositions = new List<Vector2>(hexVertPos);
+
+                    // just to explain a little bit about what we are doing here:
+                    // Because we are using triangle colliders that either need to be rotated up or down,
+                    // we need some way of knowing the hex corner index of each position of our soon-to-be
+                    // triangle colliders. This is because across hexes the orientation is consistent,
+                    // evens are down and odds are up. Now, when we remove the remainder values to finalise
+                    // our uniquePositions, we are losing that positional information which was stored by the
+                    // index positions of each entry, so we need to record that information prior to performing
+                    // the removal. Then we pass that information to CreatePlaceNodes so that it can know which 
+                    // way to rotate each of the triangle colliders it makes.
+                    List<int> remainderIndices = uniquePositions.FindAllIndex(remainder);
+                    List<int> uniqueIndices = new List<int>();
+                    for (int i = 0; i < 6; i++)
+                        if (!remainderIndices.Contains(i))
+                            uniqueIndices.Add(i);
+
+                    uniquePositions.RemoveAllValues(remainder);
+                    placeNodes.AddRange(CreatePlaceNodes(uniquePositions, uniqueIndices));
                     
                     hexIndex++;
                 }
@@ -516,6 +541,8 @@ public class TileManager : MonoBehaviour
         HexStuff tile = t.GetComponent<HexStuff>();
 
         tile.HexCoordinates = new Vector3Int(q, s, r);
+        // vvv this feels a little hacky, but since the hex updates its own position ^^^ we need to override afterwards to set our Z_ORDER
+        tile.transform.position = new Vector3(tile.transform.position.x, tile.transform.position.y, Z_ORDER[15]);
         tile.SetVisualHexCoords();
         tile.TileResource = tileResourceList[index];
         tile.Number = diceNumberList[index];
@@ -533,61 +560,109 @@ public class TileManager : MonoBehaviour
     }
 
     /// <summary>
-    /// Calculates vertex positions at the tile corners
+    /// Calculates vertex positions for a hex
     /// </summary>
     /// <param name="tile">the tile whomst which corner positions will be added as vector2's</param>
-    /// <returns>The vertices that from this hex that aren't already in the list</returns>
-    List<Vector2> CalculateVertexPositions(HexStuff tile)
+    /// <returns>Always an array of size 6</returns>
+    Vector2[] CalculateVertexPositions(HexStuff tile)
     {
-        List<Vector2> vertexPositions = new List<Vector2>();
-        foreach (Vector2 relPos in tile.HexCornerRelativePos)
+        int numCorners = tile.HexCornerRelativePos.Length;
+
+        Vector2[] vertexPositions = new Vector2[numCorners];
+        for (int i = 0; i < numCorners; i++)
         {
+            Vector2 relPos = tile.HexCornerRelativePos[i];
+
             // unfortunately, i use the relative and not absolute position stored in HexStuff because this code fires before the tile's own Start() so those values aren't set yet
-            vertexPositions.Add(new Vector2(
+            vertexPositions[i] = new Vector2(
                 relPos.x + tile.transform.position.x,
                 relPos.y + tile.transform.position.y
-            ));
+            );
         }
         return vertexPositions;
     }
 
     int vnum = 0;
-    List<GameObject> CreatePlaceNodes(List<Vector2> vertexPos)
+    List<GameObject> CreatePlaceNodes(List<Vector2> vertexPositions, List<int> vertexHexIndices)
     {
-        List<GameObject> placeNodes = new List<GameObject>();
-
-        for (int i = 0; i < vertexPos.Count; i++)
+        try
         {
-            GameObject placeNode = 
-            CreatePlaceNodeVertex(
-                vertexPos[i].x, 
-                vertexPos[i].y
-            );
-            placeNodes.Add(placeNode);
-            vnum++;
-        }
+            if (vertexPositions.Count != vertexHexIndices.Count)
+                throw new System.Exception($"Arrays {nameof(vertexPositions)} and {nameof(vertexHexIndices)} are not of the same length!");
 
-        return placeNodes;
+            List<GameObject> placeNodes = new List<GameObject>();
+
+            for (int i = 0; i < vertexPositions.Count; i++)
+            {
+                GameObject placeNode =
+                CreatePlaceNodeVertex(
+                    vertexPositions[i].x,
+                    vertexPositions[i].y,
+                    vertexHexIndices[i]
+                );
+                placeNodes.Add(placeNode);
+                vnum++;
+            }
+
+            return placeNodes;
+        }
+        catch(System.Exception e)
+        {
+            Debug.LogError(e);
+            return null;
+        }
     }
 
-    GameObject CreatePlaceNodeVertex(float x, float y)
+    GameObject CreatePlaceNodeVertex(float x, float y, int hexIndex)
     {
-        CircleCollider2D collider =
-                Instantiate(
-                    new GameObject(),
-                    new Vector3(x,y,0f),
-                    new Quaternion(),
-                    transform
-                )
-                .AddComponent<CircleCollider2D>();
+        PolygonCollider2D collider =
+            Instantiate(
+                new GameObject(),
+                new Vector3(x, y, Z_ORDER[10]),
+                new Quaternion(),
+                transform
+            ).AddComponent<PolygonCollider2D>();
 
-        collider.radius = 0.5f;
+        //CircleCollider2D collider =
+        //        Instantiate(
+        //            new GameObject(),
+        //            new Vector3(x,y,0f),
+        //            new Quaternion(),
+        //            transform
+        //        )
+        //        .AddComponent<CircleCollider2D>();
+
+        //collider.radius = 0.5f;
+
+        // depends on the position of the vertex along the hex
+        float rotation = hexIndex % 2 == 0 ? 180 : 0;
+        // center here is 0,0 because we do not want it offset from the center of our polygon collider
+        collider.SetPath(0, TrianglePath(new Vector2(0f, 0f), 1f, rotation * Mathf.Deg2Rad) );
+
         collider.isTrigger = true;
         collider.gameObject.name = $"Place Node {vnum}";
         collider.gameObject.tag = PLACE_NODE;
         collider.gameObject.AddComponent<SpriteRenderer>(); // <- this will be necessary for displaying our buildings and previews
 
         return collider.gameObject;
+    }
+
+    Vector2[] TrianglePath(Vector2 center, float radius, float rotation)
+    {
+        Vector2 point1 = new Vector2(
+            center.x - radius * Mathf.Sin(rotation),
+            center.y + radius * Mathf.Cos(rotation)
+        );
+        Vector2 point2 = new Vector2(
+            center.x - radius * Mathf.Sin(rotation + 120 * Mathf.Deg2Rad),
+            center.y + radius * Mathf.Cos(rotation + 120 * Mathf.Deg2Rad)
+        );
+        Vector2 point3 = new Vector2(
+            center.x - radius * Mathf.Sin(rotation + 240 * Mathf.Deg2Rad),
+            center.y + radius * Mathf.Cos(rotation + 240 * Mathf.Deg2Rad)
+        );
+
+        return new Vector2[3] { point1, point2, point3 };
     }
 
     HexStuff FindHextileByCoords(Vector3Int tileCoords)
@@ -646,21 +721,35 @@ public class TileManager : MonoBehaviour
     }
 
     RaycastHit2D previousHit;
-    public void TryStartHexPreview(RaycastHit2D hit, Buildings building, Color playerColour, ulong ownerID)
+    public void TryStartBuildingPreview(RaycastHit2D hit, Buildings building, Color playerColour, ulong ownerID)
     {
-        if (hit.transform.gameObject.CompareTag(PLACE_NODE))
+        if (hit)
         {
-            if (!previousHit)
-                previousHit = hit;
-
-            if (hit.transform != previousHit.transform)
+            if (hit.transform.gameObject.tag == PLACE_NODE)
             {
-                PreviewStructure(hit.transform, building, playerColour, ownerID);
-                ClearPreview(previousHit.transform);
+                if (!previousHit)
+                    previousHit = hit;
 
-                previousHit = hit;
+                if (hit.transform != previousHit.transform)
+                {
+                    PreviewStructure(hit.transform, building, playerColour, ownerID);
+                    ClearPreview(previousHit.transform);
+
+                    previousHit = hit;
+                }
+            }
+            else if (previousHit)
+            {
+                ClearPreview(previousHit.transform);
+                previousHit = new RaycastHit2D();
             }
         }
+        else if (previousHit)
+        {
+            ClearPreview(previousHit.transform);
+            previousHit = new RaycastHit2D();
+        }
+
         // OLD CODE:
         //if (previousHexTile == null)
         //    previousHexTile = hexTile;

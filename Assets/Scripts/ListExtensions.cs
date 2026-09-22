@@ -1,8 +1,4 @@
-using System.Collections;
 using System.Collections.Generic;
-using System.Linq;
-using Unity.VisualScripting;
-using Unity.VisualScripting.FullSerializer;
 using UnityEngine;
 
 namespace ListExtensions
@@ -14,65 +10,66 @@ namespace ListExtensions
         /// <summary>
         /// Adds a range of only the values that don't already exist
         /// </summary>
-        public static List<Vector2> AddRangeUnique(this List<Vector2> list, List<Vector2> range)
+        public static void AddRangeUnique(this List<Vector2> list, List<Vector2> range, out List<Vector2> remainder)
         {
-            List<Vector2> remainder = new List<Vector2>();
+            List<Vector2> leftover = new List<Vector2>();
             for (int i = 0; i < range.Count; i++)
             {
                 if (!list.ContainsValue(range[i]))
                     list.Add(range[i]);
                 else
-                    remainder.Add(range[i]);
+                    leftover.Add(range[i]);
             }
-            return remainder;
+
+            remainder = leftover;
         }
 
         /// <summary>
         /// Adds a range of only the values that don't already exist
         /// </summary>
-        public static Vector2[] AddRangeUnique(this List<Vector2> list, Vector2[] range)
+        public static void AddRangeUnique(this List<Vector2> list, Vector2[] range, out List<Vector2> remainder)
         {
-            List<Vector2> remainder = new List<Vector2>();
+            List<Vector2> leftover = new List<Vector2>();
             for (int i = 0; i < range.Length; i++)
             {
                 if (!list.ContainsValue(range[i]))
                     list.Add(range[i]);
                 else
-                    remainder.Add(range[i]);
+                    leftover.Add(range[i]);
             }
-            return remainder.ToArray();
+            remainder = leftover;
         }
 
         /// <summary>
         /// Adds a range of only the values that don't already exist
         /// </summary>
-        public static List<Vector3> AddRangeUnique(this List<Vector2> list, List<Vector3> range)
+        public static void AddRangeUnique(this List<Vector3> list, List<Vector3> range, out List<Vector3> remainder)
         {
-            List<Vector3> remainder = new List<Vector3>();
+            List<Vector3> leftover = new List<Vector3>();
             for (int i = 0; i < range.Count; i++)
             {
                 if (!list.ContainsValue(range[i]))
                     list.Add(range[i]);
                 else
-                    remainder.Add(range[i]);
+                    leftover.Add(range[i]);
             }
-            return remainder;
+            remainder = leftover;
         }
 
         /// <summary>
         /// Adds a range of only the values that don't already exist
         /// </summary>
-        public static Vector3[] AddRangeUnique(this List<Vector2> list, Vector3[] range)
+        public static void AddRangeUnique(this List<Vector3> list, Vector3[] range, out List<Vector3> remainder)
         {
-            List<Vector3> remainder = new List<Vector3>();
+            List<Vector3> leftover = new List<Vector3>();
             for (int i = 0; i < range.Length; i++)
             {
                 if (!list.ContainsValue(range[i]))
                     list.Add(range[i]);
                 else
-                    remainder.Add(range[i]);
+                    leftover.Add(range[i]);
             }
-            return remainder.ToArray();
+            remainder = leftover;
         }
         #endregion
 
@@ -100,7 +97,7 @@ namespace ListExtensions
         /// <summary>
         /// Removes all values from this list, if they exist
         /// </summary>
-        public static void RemoveAllValues(this List<Vector2> list, List<Vector3> values)
+        public static void RemoveAllValues(this List<Vector3> list, List<Vector3> values)
         {
             for (int i = 0; i < values.Count; i++)
                 if (list.ContainsValue(values[i]))
@@ -110,13 +107,45 @@ namespace ListExtensions
         /// <summary>
         /// Removes all values from this list, if they exist
         /// </summary>
-        public static void RemoveAllValues(this List<Vector2> list, Vector3[] values)
+        public static void RemoveAllValues(this List<Vector3> list, Vector3[] values)
         {
             for (int i = 0; i < values.Length; i++)
                 if (list.ContainsValue(values[i]))
                     list.Remove(values[i]);
         }
-#endregion
+        #endregion
+
+        /// <summary>
+        /// Finds all values and returns their respective indices
+        /// </summary>
+        public static List<int> FindAllIndex(this List<Vector2> list, List<Vector2> query)
+        {
+            List<int> indices = new List<int>();
+
+            for (int i = 0; i < query.Count; i++)
+            {
+                int index = list.IndexOf(query[i]);
+                if (index != -1)
+                    indices.Add(index);
+            }
+            return indices;
+        }
+
+        /// <summary>
+        /// Finds all values and returns their respective indices
+        /// </summary>
+        public static List<int> FindAllIndex(this List<Vector3> list, List<Vector3> query)
+        {
+            List<int> indices = new List<int>();
+
+            for (int i = 0; i < query.Count; i++)
+            {
+                int index = list.IndexOf(query[i]);
+                if (index != -1)
+                    indices.Add(index);
+            }
+            return indices;
+        }
 
         /// <summary>
         /// This compares values not references within a list

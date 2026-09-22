@@ -518,9 +518,7 @@ public class PlayerNetwork : NetworkBehaviour
         mousePos = playerCamera.ScreenToWorldPoint(Input.mousePosition);
 
         RaycastHit2D hit = Physics2D.Raycast(mousePos, Vector2.zero);
-
-        if (hit)
-            tileManagerScript.TryStartHexPreview(hit, building, playerColour, OwnerClientId);
+        tileManagerScript.TryStartBuildingPreview(hit, building, playerColour, OwnerClientId);
 
         // OLD CODE:
         //so this runs if it doesn't hit anything to check if its near the edges we still want to preview
