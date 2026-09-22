@@ -760,36 +760,30 @@ public class TileManager : MonoBehaviour
         }
     }
 
-    public void TryPlaceStructure(float distanceThreshold, Vector3 mousePos, Buildings building, Color playerColour, ulong ownerID)
+    public void TryPlaceStructure(RaycastHit2D hit, Buildings building, Color playerColour, ulong ownerID)
     {
-        HexStuff closestHex = null;
-        float closestDistance = 10000f;   //some arbitrarily large value for comparison's sake down below
-        for (int i = 0; i < hexTiles.Count; i++)
+        if (hit)
         {
-            float currentDistance = DistanceBetweenTwoPoints(hexTiles[i].transform.position, mousePos);
-            if (currentDistance < distanceThreshold)
+            if (hit.transform.gameObject.tag == PLACE_NODE)
             {
-                if (currentDistance < closestDistance)
-                {
-                    closestDistance = currentDistance;
-                    closestHex = hexTiles[i].GetComponent<HexStuff>();
-                }
+                if (previousHit)
+                    ClearPreview(previousHit.transform);
+                ClearPreview(hit.transform);
+                PlaceStructure(hit.transform, building, playerColour, ownerID);
             }
         }
-
-        //Debug.Log($"closestHex: {(closestHex == null ? "null" : "(" + closestHex.HexCoordinates.x + ", " + closestHex.HexCoordinates.y + ", " + closestHex.HexCoordinates.z + ")")}\npreviousHex: {(previousHexTile == null ? "null" : "(" + previousHexTile.HexCoordinates.x + ", " + previousHexTile.HexCoordinates.y + ", " + previousHexTile.HexCoordinates.z + ")")}");
-
-        if (closestHex != null)
-            closestHex.PlaceStructure(mousePos, building, ownerID);
     }
 
-    public void EndAllPreviews()
+    void PlaceStructure(Transform placeNode, Buildings building, Color playerColour, ulong ownerID)
     {
-        for (int i = 0; i < hexTiles.Count; i++)
+        SpriteRenderer renderer;
+        if (placeNode.TryGetComponent<SpriteRenderer>(out renderer))
         {
-            hexTiles[i].GetComponent<HexStuff>().EndPreview();
+            renderer.sprite = building.image;
+            renderer.color = new Color(playerColour.r, playerColour.g, playerColour.b, 1f);
         }
     }
+
 
     void FindNeighbouringTilesCorner(Vector3Int tileCoords, int cornerIndex, out Vector3Int neighbour1, out int neighbourCorner1, out Vector3Int neighbour2, out int neighbourCorner2)
     {

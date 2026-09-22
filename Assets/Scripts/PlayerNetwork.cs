@@ -527,7 +527,7 @@ public class PlayerNetwork : NetworkBehaviour
         mousePos = playerCamera.ScreenToWorldPoint(Input.mousePosition);
 
         RaycastHit2D hit = Physics2D.Raycast(mousePos, Vector2.zero);
-        tileManagerScript.TryPlaceStructure(3f, mousePos, building, playerColour, OwnerClientId);
+        tileManagerScript.TryPlaceStructure(hit, building, playerColour, OwnerClientId);
 
         Destroy(buildingImage.gameObject);
     }
