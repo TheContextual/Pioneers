@@ -16,11 +16,18 @@ public class PlaceNode : MonoBehaviour
     Color buildingColour;
     ulong buildingOwner;
 
+    public int ID
+    {
+        get
+        {
+            return id;
+        }
+    }
+
     public void Constructor(int id, float radius, int hexIndex)
     {
         this.id = id;
         name = $"Place Node {id}";
-        tag = TileManager.PLACE_NODE;
         collider = this.AddComponent<PolygonCollider2D>();
 
         // depends on the position of the vertex along the hex

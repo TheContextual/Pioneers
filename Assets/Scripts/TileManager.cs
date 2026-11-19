@@ -1,21 +1,14 @@
 using ListExtensions;
-using System.Collections;
 using System.Collections.Generic;
-using System.Security.Cryptography;
-using Unity.Burst.CompilerServices;
-using Unity.Netcode;
-using Unity.VisualScripting;
-using UnityEditor;
 using UnityEngine;
-using UnityEngine.Assertions;
-using UnityEngine.UIElements;
 
 public class TileManager : MonoBehaviour
 {
     [SerializeField] private GameObject tilePrefab;
+    [SerializeField] private GameObject resourcePopup;
     [SerializeField] private List<HexStuff> hexTiles = new List<HexStuff>();
     [SerializeField] private List<Vector2> placeNodeVertexPositions = new List<Vector2>();
-    [SerializeField] private List<GameObject> placeNodes = new List<GameObject>();
+    [SerializeField] private List<PlaceNode> placeNodes = new List<PlaceNode>();
     [SerializeField] private int mapSize = 3;
     private int numOfTiles;
     [SerializeField] private List<Resource> tileResourceList = new List<Resource>();
@@ -29,10 +22,6 @@ public class TileManager : MonoBehaviour
     public float maxY = 0f;
 
     private bool hasInitialised = false;
-
-    // this is dependent on Unity's tag system
-    // DO NOT CHANGE UNLESS YOU KNOW WHAT YOU ARE DOING
-    public const string PLACE_NODE = "Place Node";
 
     // this is used to structure our 2D elements vertically, for raycasting purposes
     // further along the array is further from the camera or "below" the ones above
@@ -598,7 +587,7 @@ public class TileManager : MonoBehaviour
     }
 
     int vnum = 0;
-    List<GameObject> CreatePlaceNodes(List<Vector2> vertexPositions, List<int> vertexHexIndices, out List<int> newIDs)
+    List<PlaceNode> CreatePlaceNodes(List<Vector2> vertexPositions, List<int> vertexHexIndices, out List<int> newIDs)
     {
         List<int> ids = new List<int>();
         try
@@ -606,11 +595,11 @@ public class TileManager : MonoBehaviour
             if (vertexPositions.Count != vertexHexIndices.Count)
                 throw new System.Exception($"Arrays {nameof(vertexPositions)} and {nameof(vertexHexIndices)} are not of the same length!");
 
-            List<GameObject> placeNodes = new List<GameObject>();
+            List<PlaceNode> placeNodes = new List<PlaceNode>();
 
             for (int i = 0; i < vertexPositions.Count; i++)
             {
-                GameObject placeNode =
+                PlaceNode placeNode =
                 CreatePlaceNode(
                     vertexPositions[i].x,
                     vertexPositions[i].y,
@@ -631,7 +620,7 @@ public class TileManager : MonoBehaviour
         }
     }
 
-    GameObject CreatePlaceNode(float x, float y, int hexIndex)
+    PlaceNode CreatePlaceNode(float x, float y, int hexIndex)
     {
         PlaceNode placeNode = 
             Instantiate(
@@ -643,7 +632,7 @@ public class TileManager : MonoBehaviour
         placeNode.Constructor(vnum, 1f, hexIndex);
         // unity's AddComponent can't pass arguments like a constructor
 
-        return placeNode.gameObject;
+        return placeNode;
     }
 
     HexStuff FindHextileByCoords(Vector3Int tileCoords)
@@ -677,6 +666,7 @@ public class TileManager : MonoBehaviour
             if (hexTile.Number == diceResult)
             {
                 hexTile.Flash();
+                hexTile.SpawnResource(resourcePopup, GameObject.FindWithTag("Canvas").transform);
 
                 // RENOVATION: NEW BUILDING SYSTEM
                 //for (int j = 0; j < hexTile.HexCorners.Length; j++)
@@ -702,70 +692,19 @@ public class TileManager : MonoBehaviour
         return harvest;
     }
 
-    RaycastHit2D previousHit;
-    public void TryStartBuildingPreview(RaycastHit2D hit, Buildings building, Color playerColour, ulong ownerID)
+    public void PreviewStructure(int nodeID, Buildings building, Color playerColour, ulong ownerID)
     {
-        if (hit)
-        {
-            if (hit.transform.gameObject.tag == PLACE_NODE)
-            {
-                if (!previousHit)
-                    previousHit = hit;
-
-                if (hit.transform != previousHit.transform)
-                {
-                    PreviewStructure(hit.transform, building, playerColour, ownerID);
-                    ClearPreview(previousHit.transform);
-
-                    previousHit = hit;
-                }
-            }
-            else if (previousHit)
-            {
-                ClearPreview(previousHit.transform);
-                previousHit = new RaycastHit2D();
-            }
-        }
-        else if (previousHit)
-        {
-            ClearPreview(previousHit.transform);
-            previousHit = new RaycastHit2D();
-        }
+        placeNodes[nodeID].Preview(building, playerColour, ownerID);
     }
 
-    private void PreviewStructure(Transform placeNode, Buildings building, Color playerColour, ulong ownerID)
+    public void ClearPreview(int nodeID)
     {
-        PlaceNode node;
-        if (placeNode.TryGetComponent<PlaceNode>(out node))
-            node.Preview(building, playerColour, ownerID);
+        placeNodes[nodeID].ClearPreview();
     }
 
-    private void ClearPreview(Transform placeNode)
+    public void PlaceStructure(int nodeID, Buildings building, Color playerColour, ulong ownerID)
     {
-        PlaceNode node;
-        if (placeNode.TryGetComponent<PlaceNode>(out node))
-            node.ClearPreview();
-    }
-
-    public void TryPlaceStructure(RaycastHit2D hit, Buildings building, Color playerColour, ulong ownerID)
-    {
-        if (hit)
-        {
-            if (hit.transform.gameObject.tag == PLACE_NODE)
-            {
-                if (previousHit)
-                    ClearPreview(previousHit.transform);
-                ClearPreview(hit.transform);
-                PlaceStructure(hit.transform, building, playerColour, ownerID);
-            }
-        }
-    }
-
-    void PlaceStructure(Transform placeNode, Buildings building, Color playerColour, ulong ownerID)
-    {
-        PlaceNode node;
-        if (placeNode.TryGetComponent<PlaceNode>(out node))
-            node.Build(building, playerColour, ownerID);
+        placeNodes[nodeID].Build(building, playerColour, ownerID);
     }
 
     void FindNeighbouringTilesCorner(Vector3Int tileCoords, int cornerIndex, out Vector3Int neighbour1, out int neighbourCorner1, out Vector3Int neighbour2, out int neighbourCorner2)

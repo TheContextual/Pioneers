@@ -1,17 +1,14 @@
-﻿using System.Collections.Generic;
-using UnityEngine;
-using Unity.Netcode;
-using UnityEngine.UI;
-using UnityEngine.EventSystems;
-using System;
-using Unity.VisualScripting;
-using Unity.Collections;
-using TMPro;
-using System.IO;
+﻿using System;
+using System.Collections.Generic;
 using System.Linq;
-using System.Xml.Serialization;
+using TMPro;
+using Unity.Collections;
+using Unity.Netcode;
+using Unity.VisualScripting;
+using UnityEngine;
+using UnityEngine.EventSystems;
 using UnityEngine.SceneManagement;
-using UnityEditor;
+using UnityEngine.UI;
 
 public class PlayerNetwork : NetworkBehaviour
 {
@@ -496,7 +493,7 @@ public class PlayerNetwork : NetworkBehaviour
         //end drag
         if (Input.GetMouseButtonUp(0) && draggingBuild == true)
         {
-            DropBuilding();
+            StartDropBuilding();
         }
     }
 
@@ -513,24 +510,111 @@ public class PlayerNetwork : NetworkBehaviour
     }
 
 
+    // lets explain why we are checking the raycast logic on the player network script and not tile manager where it should be
+    // previews can happen entirely client side so they aren't a problem. However, placing a structure requires a serverRPC call
+    // logically, if we were processing the raycast hit on the tilemanager we would need to go back up the hierarchy to playernetwork
+    // to call a serverrpc, which would eventually go back down to tile manager and down to placenodes.
+    //
+    // SO, what does that mean?
+    //
+    // in order to avoid going down to tilemanager to go back up and then down again we need to calculate the hit logic in playernetwork
+    // this also means i needed to move the code for previews up as well for consistency
+
+    RaycastHit2D previousHit;
     private void PreviewBuilding()
     {
         mousePos = playerCamera.ScreenToWorldPoint(Input.mousePosition);
 
         RaycastHit2D hit = Physics2D.Raycast(mousePos, Vector2.zero);
-        tileManagerScript.TryStartBuildingPreview(hit, building, playerColour, OwnerClientId);
+
+        PlaceNode node = null;
+        PlaceNode previousNode = null;
+
+        bool nodeFound = false;
+        bool previousNodeFound = false;
+
+        if (hit)
+            nodeFound = hit.transform.TryGetComponent<PlaceNode>(out node);
+        if (previousHit)
+            previousNodeFound = previousHit.transform.TryGetComponent<PlaceNode>(out previousNode);
+
+        if (nodeFound)
+        {
+            if (!previousHit)
+                previousHit = hit;
+
+            if (hit.transform != previousHit.transform)
+            {
+                tileManagerScript.PreviewStructure(node.ID, building, playerColour, OwnerClientId);
+                if (previousNodeFound)
+                    tileManagerScript.ClearPreview(previousNode.ID);
+
+                previousHit = hit;
+            }
+
+            return;
+        }
+
+        if (previousNodeFound)
+            tileManagerScript.ClearPreview(previousNode.ID);
+        previousHit = new RaycastHit2D();
     }
 
-    private void DropBuilding()
+    private void StartDropBuilding()
     {
         draggingBuild = false;
         mousePos = playerCamera.ScreenToWorldPoint(Input.mousePosition);
 
         RaycastHit2D hit = Physics2D.Raycast(mousePos, Vector2.zero);
-        tileManagerScript.TryPlaceStructure(hit, building, playerColour, OwnerClientId);
+
+        if (hit)
+        {
+            // unfortunately, RaycastHit2D and Transform are not serializable values so we need the placeNode ID before we can make any network calls
+            PlaceNode node;
+            PlaceNode previousNode;
+            if (hit.transform.TryGetComponent<PlaceNode>(out node))
+            {
+                if (previousHit)
+                    if (previousHit.transform.TryGetComponent<PlaceNode>(out previousNode))
+                        tileManagerScript.ClearPreview(previousNode.ID);
+                tileManagerScript.ClearPreview(node.ID);
+
+                // serialising building
+                int iBuilding = buildings.IndexOf(building);
+                DropBuildingServerRpc(node.ID, iBuilding, playerColour, OwnerClientId);
+            }
+        }
 
         Destroy(buildingImage.gameObject);
     }
+
+    [ServerRpc(RequireOwnership = false)]
+    void DropBuildingServerRpc(int nodeID, int iBuilding, Color playerColour, ulong ownerID)
+    {
+        // in here we are going to need to process the logic for dropping a building
+        // but for now we can just go right through and call our client rpcs
+
+        for (int i = 0; i < NetworkManager.Singleton.ConnectedClientsList.Count; i++)
+        {
+            NetworkManager.Singleton.ConnectedClients[(ulong)i].PlayerObject.GetComponent<PlayerNetwork>().DropBuildingClientRpc(nodeID, iBuilding, playerColour, ownerID);
+        }
+    }
+
+    [ClientRpc]
+    void DropBuildingClientRpc(int nodeID, int iBuilding, Color playerColour, ulong ownerID)
+    {
+        if (IsOwner)
+        {
+            // deserialising building index
+            Buildings building = buildings[iBuilding];
+            FinaliseDropBuilding(nodeID, building, playerColour, ownerID);
+        }
+    }
+
+    private void FinaliseDropBuilding(int nodeID, Buildings building, Color playerColour, ulong ownerID)
+    {
+        tileManagerScript.PlaceStructure(nodeID, building, playerColour, ownerID);
+    }    
 
     //Important to note: this method is only called when the code is already on the server, so no need to call server rpc
     [ClientRpc]

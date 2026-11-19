@@ -15,7 +15,6 @@ TagManager:
   - BuildZoneDragStart
   - Trade UI
   - Transmute Button
-  - Place Node
   layers:
   - Default
   - TransparentFX

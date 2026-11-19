@@ -1,22 +1,19 @@
-using Newtonsoft.Json.Bson;
 using System;
-using System.Collections;
-using System.Collections.Generic;
 using TMPro;
 using UnityEngine;
-using UnityEngine.Events;
+using UnityEngine.UI;
 
 public class HexStuff : MonoBehaviour
 {
     const float SQUARE_ROOT_3 = 1.73205f;
 
+    [Space(10)]
     [SerializeField] private Transform spriteTransform;
-
-    [SerializeField] private float tileSize = 1.0f;
 
     /// <summary>
     /// order is q,s,r
     /// </summary>
+    [Space(10)]
     [SerializeField] private Vector3Int hexCoordinates = new Vector3Int(0, 0, 0);
 
     private float hexWidth;
@@ -27,14 +24,28 @@ public class HexStuff : MonoBehaviour
 
     [SerializeField] private Resource tileResource;
 
+    [Space(10)]
+    [SerializeField] private float tileSize = 1.0f;
+
+    [Space(10)]
     [SerializeField] private SpriteRenderer filling;
+    [Space(10)]
     [SerializeField] private TextMeshPro resourceText;
     [SerializeField] private TextMeshPro numberText;
     [SerializeField] private TextMeshPro hexCoordsText;
 
+    [Space(10)]
     [SerializeField] private Animator animator;
 
+    [Space(10)]
     [SerializeField] private int number;
+
+    [Space(20)]
+    [SerializeField] private Sprite iconGrain;
+    [SerializeField] private Sprite iconMetal;
+    [SerializeField] private Sprite iconLivestock;
+    [SerializeField] private Sprite iconStone;
+    [SerializeField] private Sprite iconWood;
 
     Vector2[] hexCornerRelativePos = {
         new Vector2(0, 1),
@@ -56,6 +67,7 @@ public class HexStuff : MonoBehaviour
     Vector2[] hexEdgePositions = new Vector2[6];
 
     bool cornerNodesSet = false;
+    [Space(20)]
     [SerializeField] int[] cornerNodes = new int[6];
 
     public delegate void callbackType1(bool success);
@@ -207,6 +219,51 @@ public class HexStuff : MonoBehaviour
     public void Flash()
     {
         animator.SetTrigger("Flash");
+    }
+
+    public void SpawnResource(GameObject popupObject, Transform canvas)
+    {
+        // this method assumes the object is a specific prefab in our assets
+        // one that has an image component, a rect transform and the image outline material
+
+        Sprite popupIcon;
+
+        switch (tileResource)
+        {
+            case Resource.Grain:
+                popupIcon = iconGrain;
+                break;
+            case Resource.Metal:
+                popupIcon = iconMetal;
+                break;
+            case Resource.Livestock:
+                popupIcon = iconLivestock;
+                break;
+            case Resource.Stone:
+                popupIcon = iconStone;
+                break;
+            case Resource.Wood:
+                popupIcon = iconWood;
+                break;
+            case Resource.None:
+                popupIcon = null;
+                break;
+            default:
+                popupIcon = null;
+                break;
+        }
+
+        GameObject g = Instantiate(popupObject, canvas);
+        if (popupIcon == null)
+            return;
+        g.GetComponent<Image>().sprite = popupIcon;
+        // for some reason setting z=0 on the global position does not equal 0 in runtime, but localposition does
+        // theres definitely some mathematical reason for this behaviour but rather than work it out im just doing this
+        g.GetComponent<RectTransform>().localPosition = new Vector3(0, 0, 0);
+        g.GetComponent<RectTransform>().position = new Vector3(transform.position.x, transform.position.y, g.GetComponent<RectTransform>().position.z);
+
+        // some magic numbers here, will need to change this later
+        g.transform.localScale = new Vector3(.4f, .4f, .4f);
     }
 
     //==================================

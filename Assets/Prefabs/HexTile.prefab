@@ -84,23 +84,21 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: 
   spriteTransform: {fileID: 6617146208322085992}
-  tileSize: 1
   hexCoordinates: {x: 0, y: 0, z: 0}
   tileResource: 5
+  tileSize: 1
   filling: {fileID: 1431237824961867661}
   resourceText: {fileID: 4067253689426134720}
   numberText: {fileID: 8753564904813056448}
   hexCoordsText: {fileID: 3826751623892224780}
   animator: {fileID: 3880228613432593826}
   number: 0
-  hexCornersPreview: 000000000000000000000000000000000000000000000000
-  hexEdgesPreview: 000000000000000000000000000000000000000000000000
-  previewCircleList: {fileID: 4880266662351620762}
-  previewLineList: {fileID: 2459774009094807943}
-  previewTriangleList: {fileID: 2356871215429325357}
-  circleList: {fileID: 220105103563326113}
-  lineList: {fileID: 5221963458995930731}
-  triangleList: {fileID: 3276859280303323826}
+  iconGrain: {fileID: 21300000, guid: ac4bf0fa054b4a447bae7f1b0989274e, type: 3}
+  iconMetal: {fileID: 21300000, guid: c147eac0b0fef4641ae22b0619eeaa48, type: 3}
+  iconLivestock: {fileID: 21300000, guid: f31eb262f7871994d941e0c38d5134af, type: 3}
+  iconStone: {fileID: 21300000, guid: 3db7953b5cf80d64fa2856b0a638e908, type: 3}
+  iconWood: {fileID: 21300000, guid: 4a76e4ad1bf69944a93b9666133e8db9, type: 3}
+  cornerNodes: 000000000000000000000000000000000000000000000000
 --- !u!60 &-2638501916252695201
 PolygonCollider2D:
   m_ObjectHideFlags: 0
