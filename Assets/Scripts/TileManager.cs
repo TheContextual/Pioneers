@@ -538,9 +538,11 @@ public class TileManager : MonoBehaviour
             maxY = tile.transform.position.y;
     }
 
+    int tileCount = 0;
     HexStuff CreateTileAt(int index, int q, int s, int r)
     {
         GameObject t = Instantiate(tilePrefab, transform);
+        t.name = $"Hex Tile {tileCount}"; tileCount++;
 
         HexStuff tile = t.GetComponent<HexStuff>();
 

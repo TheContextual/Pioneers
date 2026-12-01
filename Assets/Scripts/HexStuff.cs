@@ -38,7 +38,7 @@ public class HexStuff : MonoBehaviour
     [SerializeField] private Animator animator;
 
     [Space(10)]
-    [SerializeField] private int number;
+    [SerializeField] private int diceNumber;
 
     [Space(20)]
     [SerializeField] private Sprite iconGrain;
@@ -113,11 +113,11 @@ public class HexStuff : MonoBehaviour
     {
         get
         {
-            return number;
+            return diceNumber;
         }
         set
         {
-            number = value;
+            diceNumber = value;
             numberText.text = value.ToString();
         }
     }
@@ -226,41 +226,63 @@ public class HexStuff : MonoBehaviour
         // this method assumes the object is a specific prefab in our assets
         // one that has an image component, a rect transform and the image outline material
 
+        string popupName;
         Sprite popupIcon;
+        Vector2 destination;
+        // temp solution
+        RectTransform tradeUI = GameObject.FindWithTag("Trade UI").GetComponent<RectTransform>();
+        Vector3 tradeUIpos = new Vector3(tradeUI.localPosition.x + (tradeUI.rect.width / 2), tradeUI.localPosition.y + tradeUI.rect.height);
 
         switch (tileResource)
         {
             case Resource.Grain:
+                popupName = "Grain ";
                 popupIcon = iconGrain;
+                destination = new Vector2(tradeUIpos.x, tradeUIpos.y - 30);
                 break;
             case Resource.Metal:
+                popupName = "Metal ";
                 popupIcon = iconMetal;
+                destination = new Vector2(tradeUIpos.x, tradeUIpos.y - 75);
                 break;
             case Resource.Livestock:
+                popupName = "Livestock ";
                 popupIcon = iconLivestock;
+                destination = new Vector2(tradeUIpos.x, tradeUIpos.y - 120);
                 break;
             case Resource.Stone:
+                popupName = "Stone ";
                 popupIcon = iconStone;
+                destination = new Vector2(tradeUIpos.x, tradeUIpos.y - 165);
                 break;
             case Resource.Wood:
+                popupName = "Wood ";
                 popupIcon = iconWood;
+                destination = new Vector2(tradeUIpos.x, tradeUIpos.y - 210);
                 break;
             case Resource.None:
+                popupName = "None ";
                 popupIcon = null;
+                destination = new Vector2();
                 break;
             default:
+                popupName = "Default ";
                 popupIcon = null;
+                destination = new Vector2();
                 break;
         }
 
         GameObject g = Instantiate(popupObject, canvas);
         if (popupIcon == null)
             return;
+        g.name = popupName;
         g.GetComponent<Image>().sprite = popupIcon;
         // for some reason setting z=0 on the global position does not equal 0 in runtime, but localposition does
         // theres definitely some mathematical reason for this behaviour but rather than work it out im just doing this
         g.GetComponent<RectTransform>().localPosition = new Vector3(0, 0, 0);
         g.GetComponent<RectTransform>().position = new Vector3(transform.position.x, transform.position.y, g.GetComponent<RectTransform>().position.z);
+
+        g.GetComponent<ResourcePopup>().destination = destination;
 
         // some magic numbers here, will need to change this later
         g.transform.localScale = new Vector3(.4f, .4f, .4f);
