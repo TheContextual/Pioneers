@@ -1,9 +1,12 @@
 using ListExtensions;
 using System.Collections.Generic;
 using UnityEngine;
+using UnityEngine.UIElements;
 
 public class TileManager : MonoBehaviour
 {
+    [SerializeField] private GameObject emptyGOReference;
+    [Space(20)]
     [SerializeField] private GameObject tilePrefab;
     [SerializeField] private GameObject resourcePopup;
     [SerializeField] private List<HexStuff> hexTiles = new List<HexStuff>();
@@ -94,12 +97,21 @@ public class TileManager : MonoBehaviour
                     // and we need to record the IDs of any new placenodes
                     List<int> newNodeIDs = new List<int>();
 
-                    uniquePositions.RemoveAllValues(remainder);
+                    uniquePositions.RemoveValues(remainder);
                     placeNodes.AddRange(CreatePlaceNodes(uniquePositions, uniqueIndices, out newNodeIDs));
+
+
+                    placeNodeIDs.AddRange(newNodeIDs);
+
+                    // uniqueIndices and remainderIndices have the order information we need to pass to SetTwoNeighbours
+                    // placeNodeIDs always has 6 elements, with the order being:
+                    // [ existingNodes, newNodes ] which in variable names is [ 'remainderIndices', 'uniqueIndices' ]
+                    // so we can reconstruct the order since we know to use the 'remainderIndices' list for however many first elements
+                    // and the 'uniqueIndices' for the remaining elements
+                    SetNeighbours(placeNodes, placeNodeIDs, remainderIndices, uniqueIndices);
 
                     // A) final
                     // and then we can set this on the hex tile itself
-                    placeNodeIDs.AddRange(newNodeIDs);
                     tile.SetCornerNodeIDs(placeNodeIDs.ToArray());
 
                     hexIndex++;
@@ -543,25 +555,25 @@ public class TileManager : MonoBehaviour
     {
         GameObject t = Instantiate(tilePrefab, transform);
         t.name = $"Hex Tile {tileCount}"; tileCount++;
-
+        
         HexStuff tile = t.GetComponent<HexStuff>();
-
+        
         tile.HexCoordinates = new Vector3Int(q, s, r);
         // vvv this feels a little hacky, but since the hex updates its own position ^^^ we need to override afterwards to set our Z_ORDER
         tile.transform.position = new Vector3(tile.transform.position.x, tile.transform.position.y, Z_ORDER[15]);
         tile.SetVisualHexCoords();
         tile.TileResource = tileResourceList[index];
         tile.Number = diceNumberList[index];
-
+        
         UpdateMinMax(t);
-
+        
         tile.TryConstructOnCornerTileManager += TryConstructOnCorner;
         tile.TryConstructOnEdgeTileManager += TryConstructOnEdge;
         tile.StartPreviewCornerTileManager += StartCornerPreview;
         tile.EndPreviewCornerTileManager += EndCornerPreview;
         tile.StartPreviewEdgeTileManager += StartEdgePreview;
         tile.EndPreviewEdgeTileManager += EndEdgePreview;
-
+        
         return tile;
     }
 
@@ -588,7 +600,67 @@ public class TileManager : MonoBehaviour
         return vertexPositions;
     }
 
-    int vnum = 0;
+    int mod(int x, int m)
+    {
+        int r = x % m;
+        return r < 0 ? r+m : r;
+    }
+
+    void SetNeighbours(List<PlaceNode> placeNodes, List<int> _placeNodeIDs, List<int> existingNodeIndices, List<int> newNodeIndices)
+    {
+        // the placeNodeIDs list is not in clockwise order, we need to reconstruct it
+        // we are gonna do a merge sort to work out what needs to move
+        // as a reminder, the placeNodeIDs is ordered like: [ existingNodeIndices , newNodeIndices ] and both of those are sorted
+        int[] placeNodeIDs = new int[existingNodeIndices.Count + newNodeIndices.Count];
+        for (int i = 0; i < existingNodeIndices.Count + newNodeIndices.Count; i++)
+        {
+            int nodeIndex = i < existingNodeIndices.Count ? existingNodeIndices[i] : newNodeIndices[i - existingNodeIndices.Count];
+
+            placeNodeIDs[nodeIndex] = _placeNodeIDs[i];
+        }// ^^^ this should be sorted after this loop
+
+        for (int _ = 0; _ < _placeNodeIDs.Count; _++)
+        {
+            int neighbour1 = placeNodeIDs[mod(_-1, placeNodeIDs.Length)];
+            int neighbour2 = placeNodeIDs[mod(_+1, placeNodeIDs.Length)];
+
+            int[] neighbours = placeNodes[placeNodeIDs[_]].NeighbourNodes;
+            // manual .Contains() for array
+            bool containsN1 = false;
+            bool containsN2 = false;
+            for (int n = 0; n < neighbours.Length; n++)
+                if (neighbours[n] == neighbour1)
+                {
+                    containsN1 = true;
+                    break;
+                }
+            for (int n = 0; n < neighbours.Length; n++)
+                if (neighbours[n] == neighbour2)
+                {
+                    containsN2 = true;
+                    break;
+                }
+
+            // this will get all three neighbours if it has them because we pass over all tiles meaning we always at least double-take the corners that need it
+            if (!containsN1)
+                for (int j = 0; j < neighbours.Length; j++)
+                    if (neighbours[j] <= -1)
+                    {
+                        neighbours[j] = neighbour1;
+                        break;
+                    }
+
+            if (!containsN2)
+                for (int j = 0; j < neighbours.Length; j++)
+                    if (neighbours[j] <= -1)
+                    {
+                        neighbours[j] = neighbour2;
+                        break;
+                    }
+        }
+    }
+
+    int vertnum = 0;
     List<PlaceNode> CreatePlaceNodes(List<Vector2> vertexPositions, List<int> vertexHexIndices, out List<int> newIDs)
     {
         List<int> ids = new List<int>();
@@ -608,8 +680,8 @@ public class TileManager : MonoBehaviour
                     vertexHexIndices[i]
                 );
                 placeNodes.Add(placeNode);
-                ids.Add(vnum);
-                vnum++;
+                ids.Add(vertnum);
+                vertnum++;
             }
             newIDs = ids;
             return placeNodes;
@@ -626,14 +698,14 @@ public class TileManager : MonoBehaviour
     {
         PlaceNode placeNode = 
             Instantiate(
-                new GameObject(),
+                emptyGOReference, // i tried using new GameObject() here but that causes duplicate GOs to be instantiated
                 new Vector3(x, y, Z_ORDER[10]),
                 new Quaternion(),
                 transform
             ).AddComponent<PlaceNode>();
-        placeNode.Constructor(vnum, 1f, hexIndex);
+        placeNode.Constructor(vertnum, 1f, hexIndex);
         // unity's AddComponent can't pass arguments like a constructor
-
+        
         return placeNode;
     }
 
@@ -670,33 +742,75 @@ public class TileManager : MonoBehaviour
                 hexTile.Flash();
                 hexTile.SpawnResource(resourcePopup, GameObject.FindWithTag("Canvas").transform);
 
-                // RENOVATION: NEW BUILDING SYSTEM
-                //for (int j = 0; j < hexTile.HexCorners.Length; j++)
-                //{
-                //    //add 1 resource for village
-                //    if (hexTile.HexCorners[j].structure == Structure.Village
-                //        && hexTile.HexCorners[j].ownerID == player)
-                //    {
-                //        harvest.Add(hexTile.TileResource);
-                //    }
-                //    else
-                //    //add 2 resources for township
-                //    if (hexTile.HexCorners[j].structure == Structure.Township
-                //        && hexTile.HexCorners[j].ownerID == player)
-                //    {
-                //        harvest.Add(hexTile.TileResource);
-                //        harvest.Add(hexTile.TileResource);
-                //    }
-                //}
+                int[] nodes = hexTile.CornerNodes;
+                for (int j = 0; j < nodes.Length; j++)
+                {
+                    PlaceNode node = placeNodes[nodes[j]];
+
+                    if (node.Building != null)
+                        if (node.BuildingOwner == player)
+                            if (node.Building.name == Structure.Village)
+                            {
+                                harvest.Add(hexTile.TileResource);
+                            }
+                            else if (node.Building.name == Structure.Township)
+                            {
+                                harvest.Add(hexTile.TileResource);
+                                harvest.Add(hexTile.TileResource);
+                            }
+                }
             }
         }
 
         return harvest;
     }
 
-    public void PreviewStructure(int nodeID, Buildings building, Color playerColour, ulong ownerID)
+    bool PlacementRequirements(List<PlaceNode> placeNodes, int nodeID, Buildings building)
     {
-        placeNodes[nodeID].Preview(building, playerColour, ownerID);
+        PlaceNode node = placeNodes[nodeID];
+        bool canBuild = false;
+        switch (building.name)
+        {
+            case Structure.Village:
+                if (node.Building == null)
+                {
+                    int[] neighbours = node.NeighbourNodes;
+                    for (int i = 0; i < neighbours.Length; i++)
+                    {
+                        if (neighbours[i] < 0)
+                            continue;
+                        if (placeNodes[neighbours[i]].Building != null)
+                        {
+                            canBuild = false;
+                            return canBuild;
+                        }
+                    }
+                    canBuild = true;
+                }
+                return canBuild;
+            case Structure.Road:
+                if (node.Building == null)
+                    canBuild = true;
+                return canBuild;
+            case Structure.Township:
+                if (node.Building != null)
+                    if (node.Building.name == Structure.Village)
+                        canBuild = true;
+                return canBuild;
+            case Structure.None:
+                return canBuild;
+            default:
+                return canBuild;
+        }
+    }
+
+    // we do some of the checks on tile manager, because it makes more sense then to do it on player network
+    public void TryPreviewStructure(int nodeID, Buildings building, Color playerColour, ulong ownerID)
+    {
+        if (PlacementRequirements(placeNodes, nodeID, building))
+        {
+            placeNodes[nodeID].Preview(building, playerColour, ownerID);
+        }    
     }
 
     public void ClearPreview(int nodeID)
@@ -704,9 +818,12 @@ public class TileManager : MonoBehaviour
         placeNodes[nodeID].ClearPreview();
     }
 
-    public void PlaceStructure(int nodeID, Buildings building, Color playerColour, ulong ownerID)
+    public void TryPlaceStructure(int nodeID, Buildings building, Color playerColour, ulong ownerID)
     {
-        placeNodes[nodeID].Build(building, playerColour, ownerID);
+        if (PlacementRequirements(placeNodes, nodeID, building))
+        {
+            placeNodes[nodeID].Build(building, playerColour, ownerID);
+        }
     }
 
     void FindNeighbouringTilesCorner(Vector3Int tileCoords, int cornerIndex, out Vector3Int neighbour1, out int neighbourCorner1, out Vector3Int neighbour2, out int neighbourCorner2)
@@ -1394,10 +1511,22 @@ public class TileManager : MonoBehaviour
 
     private void OnDrawGizmos()
     {
-        foreach(Vector2 vertex in placeNodeVertexPositions)
+        foreach(PlaceNode node in placeNodes)
         {
             Gizmos.color = new Color(128f, 128f, 128f, 0.25f);
-            Gizmos.DrawSphere(vertex, .5f);
+            Gizmos.DrawSphere(node.transform.position, .5f);
+            drawString(node.ID.ToString(), node.transform.position, new Color(255f, 0f, 0f));
         }
+    }
+
+    static void drawString(string text, Vector3 worldPos, Color? colour = null)
+    {
+        UnityEditor.Handles.BeginGUI();
+        if (colour.HasValue) GUI.color = colour.Value;
+        var view = UnityEditor.SceneView.currentDrawingSceneView;
+        Vector3 screenPos = view.camera.WorldToScreenPoint(worldPos);
+        Vector2 size = GUI.skin.label.CalcSize(new GUIContent(text));
+        GUI.Label(new Rect(screenPos.x - (size.x / 2), -screenPos.y + view.position.height - 40, size.x, size.y), text);
+        UnityEditor.Handles.EndGUI();
     }
 }

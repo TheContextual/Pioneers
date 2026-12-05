@@ -44,6 +44,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: e99e965e25ca79c41bc01f0d71531ee3, type: 3}
   m_Name: 
   m_EditorClassIdentifier: 
+  emptyGOReference: {fileID: 1174102999520691306, guid: 6ff755446242a654dad57a28d18f3678, type: 3}
   tilePrefab: {fileID: 370529405968222337, guid: 42fde7f5a43c9b34b9b230133cc41d9c, type: 3}
   resourcePopup: {fileID: 2725613986288802942, guid: 244f2212f0d2699439cf96e570742d0c, type: 3}
   hexTiles: []

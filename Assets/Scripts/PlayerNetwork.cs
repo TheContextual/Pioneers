@@ -487,7 +487,7 @@ public class PlayerNetwork : NetworkBehaviour
         {
             //update position of sprite we are dragging
             buildingImage.transform.position = Input.mousePosition;
-            PreviewBuilding();
+            TryPreviewStructure();
         }
 
         //end drag
@@ -521,7 +521,7 @@ public class PlayerNetwork : NetworkBehaviour
     // this also means i needed to move the code for previews up as well for consistency
 
     RaycastHit2D previousHit;
-    private void PreviewBuilding()
+    private void TryPreviewStructure()
     {
         mousePos = playerCamera.ScreenToWorldPoint(Input.mousePosition);
 
@@ -545,7 +545,7 @@ public class PlayerNetwork : NetworkBehaviour
 
             if (hit.transform != previousHit.transform)
             {
-                tileManagerScript.PreviewStructure(node.ID, building, playerColour, OwnerClientId);
+                tileManagerScript.TryPreviewStructure(node.ID, building, playerColour, OwnerClientId);
                 if (previousNodeFound)
                     tileManagerScript.ClearPreview(previousNode.ID);
 
@@ -613,7 +613,7 @@ public class PlayerNetwork : NetworkBehaviour
 
     private void FinaliseDropBuilding(int nodeID, Buildings building, Color playerColour, ulong ownerID)
     {
-        tileManagerScript.PlaceStructure(nodeID, building, playerColour, ownerID);
+        tileManagerScript.TryPlaceStructure(nodeID, building, playerColour, ownerID);
     }    
 
     //Important to note: this method is only called when the code is already on the server, so no need to call server rpc

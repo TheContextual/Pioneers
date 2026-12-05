@@ -9,12 +9,16 @@ public class PlaceNode : MonoBehaviour
 {
     int id;
 
+    int[] neighbourNodes = new int[3] { -1, -1, -1 };
+
     PolygonCollider2D collider;
     SpriteRenderer renderer;
 
     Buildings building;
     Color buildingColour;
     ulong buildingOwner;
+
+    bool constructed = false;
 
     public int ID
     {
@@ -24,49 +28,78 @@ public class PlaceNode : MonoBehaviour
         }
     }
 
-    public void Constructor(int id, float radius, int hexIndex)
+    public int[] NeighbourNodes
     {
-        this.id = id;
-        name = $"Place Node {id}";
-        collider = this.AddComponent<PolygonCollider2D>();
-
-        // depends on the position of the vertex along the hex
-        float rotation = hexIndex % 2 == 0 ? 180 : 0;
-        // center here is 0,0 because we do not want it offset from the center of our polygon collider
-        collider.SetPath(0, TrianglePath(new Vector2(0f, 0f), radius, rotation * Mathf.Deg2Rad));
-
-        collider.isTrigger = true;
-
-        renderer = this.AddComponent<SpriteRenderer>(); // <- this will be necessary for displaying our buildings and previews
+        get
+        {
+            return neighbourNodes;
+        }
     }
 
+    public Buildings Building
+    {
+        get
+        {
+            return building;
+        }
+    }
+
+    public ulong BuildingOwner
+    {
+        get
+        {
+            return buildingOwner;
+        }
+    }
+
+    public void Constructor(int id, float radius, int hexIndex)
+    {
+        if (!constructed)
+        {
+            this.id = id;
+            name = $"Place Node {id}";
+            collider = this.AddComponent<PolygonCollider2D>();
+
+            // depends on the position of the vertex along the hex
+            float rotation = hexIndex % 2 == 0 ? 180 : 0;
+            // center here is 0,0 because we do not want it offset from the center of our polygon collider
+            collider.SetPath(0, TrianglePath(new Vector2(0f, 0f), radius, rotation * Mathf.Deg2Rad));
+
+            collider.isTrigger = true;
+
+            renderer = this.AddComponent<SpriteRenderer>(); // <- this will be necessary for displaying our buildings and previews
+
+            constructed = true;
+        }
+    }
+    
+    // for all three of these methods, we are trusting that tile manager has done all the checks necessary
     public void Preview(Buildings building, Color playerColour, ulong ownerID)
     {
-        if (this.building == null)
-        {
-            renderer.sprite = building.image;
-            renderer.color = new Color(playerColour.r, playerColour.g, playerColour.b, 0.5f);
-        }
+        renderer.sprite = building.image;
+        renderer.color = new Color(playerColour.r, playerColour.g, playerColour.b, 0.5f);
     }
     public void ClearPreview()
     {
-        if (this.building == null)
+        if (building == null)
         {
             renderer.sprite = null;
             renderer.color = new Color(0f, 0f, 0f, 0f);
         }
+        else
+        {
+            renderer.sprite = building.image;
+            renderer.color = buildingColour;
+        }
     }
     public void Build(Buildings building, Color playerColour, ulong ownerID)
     {
-        if (this.building == null)
-        {
-            this.building = building;
-            buildingColour = playerColour;
-            buildingOwner = ownerID;
+        this.building = building;
+        buildingColour = playerColour;
+        buildingOwner = ownerID;
 
-            renderer.sprite = building.image;
-            renderer.color = new Color(playerColour.r, playerColour.g, playerColour.b, 1f);
-        }
+        renderer.sprite = building.image;
+        renderer.color = new Color(playerColour.r, playerColour.g, playerColour.b, 1f);
     }
 
     static Vector2[] TrianglePath(Vector2 center, float radius, float rotation)

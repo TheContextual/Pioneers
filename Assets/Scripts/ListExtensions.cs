@@ -77,7 +77,7 @@ namespace ListExtensions
         /// <summary>
         /// Removes all values from this list, if they exist
         /// </summary>
-        public static void RemoveAllValues(this List<Vector2> list, List<Vector2> values)
+        public static void RemoveValues(this List<Vector2> list, List<Vector2> values)
         {
             for (int i = 0; i < values.Count; i++)
                 if (list.ContainsValue(values[i]))
